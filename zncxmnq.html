@@ -1,0 +1,2420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧出行模拟器 · 导航给的时间准吗？（北师大版四年级数学）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8fafc;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.6); opacity: 0.35; }
+        }
+        .pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+        @keyframes recalc-flash {
+            0%, 100% { background-color: #eff6ff; border-color: #bfdbfe; transform: scale(1); }
+            35% { background-color: #fef3c7; border-color: #f59e0b; transform: scale(1.04); }
+            70% { background-color: #fee2e2; border-color: #ef4444; transform: scale(1.02); }
+        }
+        .animate-recalc { animation: recalc-flash 0.8s ease-in-out 2; }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- ==================== 顶部「回到上一轮情境」复盘横幅 ==================== -->
+    <div id="reviewBanner" class="hidden bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white px-4 py-2 shadow-md z-30">
+        <div class="max-w-[1540px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="bg-amber-900/90 text-amber-100 text-xs font-black px-2.5 py-0.5 rounded-full">上一轮复盘视图</span>
+                <span id="reviewBannerText" class="text-sm font-black">正在回顾第 1 轮情境</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="replayPreviousRound()" class="bg-white text-amber-900 hover:bg-amber-50 active:scale-95 font-black px-3 py-1 rounded-xl text-xs shadow cursor-pointer transition">🔄 再看一遍上一轮动画</button>
+                <button onclick="exitReviewAndStartNew()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-3 py-1 rounded-xl text-xs shadow cursor-pointer transition">✨ 退出复盘·开启新情境</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 顶部导航与全局开关栏 ==================== -->
+    <header class="bg-white border-b border-slate-200 shadow-xs px-3 md:px-5 py-2 sticky top-0 z-20">
+        <div class="max-w-[1540px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- 左侧标题 -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xl shadow-sm shrink-0">🧭</div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-base md:text-lg font-black text-slate-900 tracking-tight">智慧出行模拟器 · 导航给的时间准吗？</h1>
+                        <span class="hidden xl:inline-block bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold px-2.5 py-0.5 rounded-full">北师大版四年级数学</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs text-emerald-700 font-bold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot inline-block"></span>
+                        <span>北斗卫星导航 · 3处斑马线安全过街 · 4条路线动态重算</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中间模式切换 -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+                <button id="diffBtn" onclick="toggleDifficulty()" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer">
+                    🌱 简单版
+                </button>
+                <button id="controlBtn" onclick="toggleControlMode()" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer">
+                    🖐️ 手动控制
+                </button>
+            </div>
+
+            <!-- 右侧功能按钮 -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="bgmBtn" onclick="toggleBGM()" class="bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer">
+                    🎵 音乐：开
+                </button>
+                <button id="prevRoundBtn" onclick="enterPreviousRoundReview()" disabled class="bg-slate-100 text-slate-400 border border-slate-200 font-bold px-3 py-1.5 rounded-xl text-xs transition cursor-not-allowed">
+                    ⏪ 回到上一轮情境
+                </button>
+                <button onclick="openRecordsModal()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer flex items-center gap-1">
+                    <span>📋 实验记录单</span>
+                    <span id="recordCountBadge" class="bg-indigo-600 text-white text-[11px] px-1.5 rounded-full">0</span>
+                </button>
+                <button onclick="startNewRandomScenario()" class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-95 text-white font-black px-3.5 py-1.5 rounded-xl shadow-sm text-xs transition cursor-pointer">
+                    🎲 重启新情境（随机突发）
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== 主体工作区：左8列地图仿真 + 右4列控制与即时投放 ==================== -->
+    <main class="flex-1 max-w-[1540px] w-full mx-auto p-2.5 md:p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+
+        <!-- 左侧主仿真区（8列） -->
+        <section class="lg:col-span-8 bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+
+            <!-- 1. 顶部实时北斗播报条 -->
+            <div class="bg-slate-900 text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="bg-blue-500 text-white text-xs font-black px-2 py-0.5 rounded-lg shrink-0">🛰️ 北斗播报</span>
+                    <p id="voiceBanner" class="text-xs md:text-sm font-bold text-amber-300 truncate">
+                        已规划路线，点击【出发】开始！点击任意斑马线或对面店铺即可安全过马路！
+                    </p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="roundBadge" class="bg-slate-700 text-white text-xs font-black px-2.5 py-0.5 rounded-lg">第 1 轮</span>
+                    <span id="speedStatusBadge" class="bg-emerald-600 text-white text-xs font-black px-2.5 py-0.5 rounded-lg">准备出发</span>
+                </div>
+            </div>
+
+            <!-- 2. 紧邻地图顶部的【出发/暂停 + 醒目倍速切换 + 精简仪表】 -->
+            <div class="bg-slate-50 border-b border-slate-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="playPauseBtn" onclick="togglePlayPause()" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black px-4 py-1.5 rounded-xl shadow-sm text-sm transition cursor-pointer flex items-center gap-1.5">
+                        <span id="playPauseIcon">▶️</span>
+                        <span id="playPauseText">出发</span>
+                    </button>
+
+                    <!-- 实时倍速按钮组 -->
+                    <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-300 shadow-2xs">
+                        <span class="text-[11px] font-black text-slate-500 px-1.5">倍速：</span>
+                        <button onclick="setSpeedMultiplier(0.5)" id="spdBtn_0.5" class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-600 hover:bg-slate-100 cursor-pointer transition">0.5x</button>
+                        <button onclick="setSpeedMultiplier(1)"   id="spdBtn_1"   class="px-2.5 py-1 rounded-lg text-xs font-black bg-blue-600 text-white cursor-pointer transition">1x</button>
+                        <button onclick="setSpeedMultiplier(2)"   id="spdBtn_2"   class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-600 hover:bg-slate-100 cursor-pointer transition">2x</button>
+                        <button onclick="setSpeedMultiplier(4)"   id="spdBtn_4"   class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-600 hover:bg-slate-100 cursor-pointer transition">4x</button>
+                    </div>
+                </div>
+
+                <!-- 实时时间与距离 -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <div class="bg-white border border-slate-200 px-2.5 py-1 rounded-xl">
+                        <span class="text-slate-500 font-bold">初始预计：</span>
+                        <strong id="initialEtaText" class="text-slate-800 font-black">12分00秒</strong>
+                    </div>
+                    <div id="dynamicEtaCard" class="bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-xl transition-all">
+                        <span class="text-blue-700 font-bold">北斗动态：</span>
+                        <strong id="dynamicEtaText" class="text-blue-800 font-black">12分00秒</strong>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                        <span class="text-emerald-700 font-bold">实际用时：</span>
+                        <strong id="actualTimeText" class="text-emerald-800 font-black">00分00秒</strong>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
+                        <span class="text-amber-800 font-bold">剩余：</span>
+                        <strong id="remainDistText" class="text-amber-900 font-black">800米</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 四条特色路线随时切换栏 -->
+            <div class="bg-white border-b border-slate-200 px-3.5 py-2">
+                <div class="grid grid-cols-2 xl:grid-cols-4 gap-2">
+                    <button onclick="switchRoute('A')" id="routeBtn_A" class="text-left p-2 rounded-xl border-2 border-blue-600 bg-blue-50 transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black text-blue-900 truncate">镇中心主路</span>
+                            <span class="text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.5 rounded-md shrink-0">800m</span>
+                        </div>
+                        <div class="text-[10px] text-slate-600 mt-0.5 truncate">店铺全·高峰易拥堵</div>
+                    </button>
+
+                    <button onclick="switchRoute('B')" id="routeBtn_B" class="text-left p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black text-emerald-900 truncate">清溪滨河路</span>
+                            <span class="text-[10px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md shrink-0">750m</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-0.5 truncate">路程最短·雨天易滑</div>
+                    </button>
+
+                    <button onclick="switchRoute('C')" id="routeBtn_C" class="text-left p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black text-indigo-900 truncate">文化街绕行线</span>
+                            <span class="text-[10px] font-black bg-indigo-600 text-white px-1.5 py-0.5 rounded-md shrink-0">950m</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-0.5 truncate">路宽车少·可绕拥堵</div>
+                    </button>
+
+                    <button onclick="switchRoute('D')" id="routeBtn_D" class="text-left p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black text-amber-900 truncate">田园大道</span>
+                            <span class="text-[10px] font-black bg-amber-600 text-white px-1.5 py-0.5 rounded-md shrink-0">880m</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-0.5 truncate">风景优美·农车较多</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. 60fps Canvas 街道仿真画布 (1040 x 510) -->
+            <div class="relative bg-slate-100 w-full">
+                <canvas id="simCanvas" width="1040" height="510"></canvas>
+            </div>
+
+            <!-- 5. 地图下方大号触控操作栏 -->
+            <div class="bg-white border-t border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="moveSubLane(0)" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black px-3 py-2 rounded-xl text-xs md:text-sm shadow-xs transition cursor-pointer">
+                        ⬆️ 上子道
+                    </button>
+                    <button onclick="moveSubLane(1)" class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-black px-3 py-2 rounded-xl text-xs md:text-sm shadow-xs transition cursor-pointer">
+                        ⬇️ 下子道
+                    </button>
+                    <button id="crosswalkActionBtn" onclick="requestCrosswalkToggle()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-4 py-2 rounded-xl text-xs md:text-sm shadow-sm transition cursor-pointer">
+                        🚸 走斑马线去马路对面
+                    </button>
+                    <button onclick="cycleNextRoute()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black px-3 py-2 rounded-xl text-xs md:text-sm shadow-xs transition cursor-pointer">
+                        🔀 换条路走
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 text-xs font-bold text-slate-600">
+                    <span>✨ 避障：<strong id="dodgedCountText" class="text-emerald-600 text-sm">0</strong></span>
+                    <span>🛍️ 进店：<strong id="shopCountText" class="text-amber-600 text-sm">0</strong></span>
+                    <span>🚦 等灯：<strong id="redWaitText" class="text-red-600 text-sm">0秒</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 右侧：出行方式 + 常驻即时路况投放区（4列） ==================== -->
+        <aside class="lg:col-span-4 flex flex-col gap-3">
+
+            <!-- 1. 出行方式选择（严格符合9岁小学生现实） -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-3.5 flex flex-col gap-2">
+                <h2 class="text-sm font-black text-slate-900">1️⃣ 选择出行方式（严格人车分流）</h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="selectVehicle('walk')" id="vehBtn_walk" class="p-2.5 rounded-2xl border-2 border-blue-600 bg-blue-50 flex items-center gap-2 text-left transition cursor-pointer">
+                        <span class="text-2xl">🚶</span>
+                        <div>
+                            <div class="text-xs font-black text-blue-900">步行（我）</div>
+                            <div class="text-[10px] font-bold text-blue-600">800米 · 12分00秒</div>
+                        </div>
+                    </button>
+                    <button onclick="selectVehicle('bike')" id="vehBtn_bike" class="p-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-left transition cursor-pointer">
+                        <span class="text-2xl">🚲</span>
+                        <div>
+                            <div class="text-xs font-black text-slate-800">自行车（我）</div>
+                            <div class="text-[10px] font-bold text-emerald-600">1100米 · 07分30秒</div>
+                        </div>
+                    </button>
+                    <button onclick="selectVehicle('ebike')" id="vehBtn_ebike" class="p-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-left transition cursor-pointer">
+                        <span class="text-2xl">🛵</span>
+                        <div>
+                            <div class="text-xs font-black text-slate-800">家长电动车</div>
+                            <div class="text-[10px] font-bold text-teal-600">1300米 · 05分30秒</div>
+                        </div>
+                    </button>
+                    <button onclick="selectVehicle('car')" id="vehBtn_car" class="p-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-left transition cursor-pointer">
+                        <span class="text-2xl">🚗</span>
+                        <div>
+                            <div class="text-xs font-black text-slate-800">家长开车</div>
+                            <div class="text-[10px] font-bold text-indigo-600">1500米 · 04分30秒</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 常驻「课堂互动·前方障碍投放区」 -->
+            <div class="bg-gradient-to-br from-amber-50 via-white to-orange-50 rounded-3xl shadow-sm border-2 border-amber-300 p-3.5 flex flex-col gap-2">
+                <div>
+                    <h2 class="text-sm font-black text-amber-950 flex items-center gap-1.5">
+                        <span>🚧</span> 2️⃣ 课堂互动·前方障碍投放区
+                    </h2>
+                    <p class="text-[11px] text-amber-800 font-medium mt-0.5">
+                        随时点击叠加！障碍出现在<strong class="text-red-600">正前方不远处</strong>，快变道躲避！
+                    </p>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <button onclick="spawnImmediateObstacle()" class="bg-white hover:bg-orange-50 active:scale-95 border-2 border-orange-300 rounded-2xl p-2 flex items-center justify-between transition cursor-pointer text-left shadow-2xs">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">⚠️</span>
+                            <div>
+                                <div class="text-xs font-black text-slate-900">正前方车道障碍（需变道）</div>
+                                <div id="obsHintSub" class="text-[10px] text-slate-500">积水洼 / 井盖围挡 / 卸货小摊</div>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-black text-orange-600 bg-orange-50 px-2 py-1 rounded-lg shrink-0">即时投放</span>
+                    </button>
+
+                    <button onclick="triggerNextRedLight()" class="bg-white hover:bg-red-50 active:scale-95 border border-red-200 rounded-2xl p-2 flex items-center justify-between transition cursor-pointer text-left">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🚦</span>
+                            <div>
+                                <div class="text-xs font-black text-slate-900">前方路口红灯加长</div>
+                                <div class="text-[10px] text-slate-500">最近路口车灯转红，斑马线亮绿灯</div>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-black text-red-600 bg-red-50 px-2 py-1 rounded-lg shrink-0">+45秒</span>
+                    </button>
+
+                    <button onclick="triggerCongestion()" class="bg-white hover:bg-red-50 active:scale-95 border border-red-200 rounded-2xl p-2 flex items-center justify-between transition cursor-pointer text-left">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🏮</span>
+                            <div>
+                                <div class="text-xs font-black text-slate-900">逢圩日高峰拥堵</div>
+                                <div class="text-[10px] text-slate-500">道路变红+北斗重算，快换路绕行！</div>
+                            </div>
+                        </div>
+                        <span id="lblCongest" class="text-[11px] font-black text-red-600 bg-red-50 px-2 py-1 rounded-lg shrink-0">+2分00秒</span>
+                    </button>
+
+                    <button onclick="triggerRain()" class="bg-white hover:bg-sky-50 active:scale-95 border border-sky-200 rounded-2xl p-2 flex items-center justify-between transition cursor-pointer text-left">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🌧️</span>
+                            <div>
+                                <div class="text-xs font-black text-slate-900">突发阵雨</div>
+                                <div class="text-[10px] text-slate-500">全屏雨滴特效，路面湿滑整体降速</div>
+                            </div>
+                        </div>
+                        <span id="lblRain" class="text-[11px] font-black text-sky-700 bg-sky-50 px-2 py-1 rounded-lg shrink-0">+2分40秒</span>
+                    </button>
+
+                    <button onclick="triggerRoadworkDetour()" class="bg-white hover:bg-indigo-50 active:scale-95 border border-indigo-200 rounded-2xl p-2 flex items-center justify-between transition cursor-pointer text-left">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🏗️</span>
+                            <div>
+                                <div class="text-xs font-black text-slate-900">临时修路绕行</div>
+                                <div class="text-[10px] text-slate-500">北斗自动切至文化街绕行线并重算</div>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-black text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg shrink-0">自动绕行</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. 实时事件日志小卡片 -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-3.5">
+                <div class="text-xs font-black text-slate-800 mb-2 flex items-center justify-between">
+                    <span>📝 本轮实时路况记录</span>
+                    <button onclick="finishImmediately()" class="text-[11px] font-black text-blue-600 hover:underline cursor-pointer">⏭️ 直接看终点对比</button>
+                </div>
+                <div id="liveLogBox" class="text-xs text-slate-600 space-y-1 max-h-24 overflow-y-auto pr-1">
+                    <div class="text-slate-400">提示：点任意斑马线、对面店铺或底部绿色按钮，即可安全走斑马线过马路！</div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ==================== 到达终点：四年级课堂辩证思辨总结弹窗 ==================== -->
+    <div id="summaryModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg md:text-xl font-black">🏫 平安到达东方小学！时间对比与辩证思辨</h2>
+                    <p id="summarySubtitle" class="text-xs text-blue-100 mt-0.5">镇中心主路 · 步行</p>
+                </div>
+                <button onclick="closeSummaryModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-black cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-5 overflow-auto flex-1 flex flex-col gap-4">
+                <!-- 对比柱状图 -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                    <div class="text-xs font-black text-slate-700 mb-3">📊 初始预计 vs 北斗动态重算 vs 最终实际用时</div>
+                    <div class="flex flex-col gap-2.5">
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-slate-600">1. 出发前初始预计</span>
+                                <span id="barValInitial" class="text-slate-800 font-black">12分00秒</span>
+                            </div>
+                            <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden">
+                                <div id="barFillInitial" class="h-full bg-slate-500 rounded-full transition-all duration-700" style="width: 60%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-blue-700">2. 北斗动态重算预计</span>
+                                <span id="barValDynamic" class="text-blue-800 font-black">12分00秒</span>
+                            </div>
+                            <div class="w-full h-4 bg-blue-100 rounded-full overflow-hidden">
+                                <div id="barFillDynamic" class="h-full bg-blue-600 rounded-full transition-all duration-700" style="width: 60%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-emerald-700">3. 最终实际用时</span>
+                                <span id="barValActual" class="text-emerald-800 font-black">13分30秒</span>
+                            </div>
+                            <div class="w-full h-4 bg-emerald-100 rounded-full overflow-hidden">
+                                <div id="barFillActual" class="h-full bg-emerald-500 rounded-full transition-all duration-700" style="width: 75%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 细分耗时条 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-2">
+                        <div class="text-[11px] font-bold text-red-700">🚦 等红绿灯</div>
+                        <div id="sumRedSec" class="text-sm font-black text-red-800">0秒</div>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2">
+                        <div class="text-[11px] font-bold text-emerald-700">🚸 走斑马线</div>
+                        <div id="sumCrossSec" class="text-sm font-black text-emerald-800">0秒</div>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+                        <div class="text-[11px] font-bold text-amber-700">🛍️ 进店买东西</div>
+                        <div id="sumShopSec" class="text-sm font-black text-amber-800">0秒</div>
+                    </div>
+                    <div class="bg-orange-50 border border-orange-200 rounded-xl p-2">
+                        <div class="text-[11px] font-bold text-orange-700">⚠️ 障碍/雨天</div>
+                        <div id="sumOtherSec" class="text-sm font-black text-orange-800">0秒</div>
+                    </div>
+                </div>
+
+                <!-- 耗时明细 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="bg-blue-50/70 rounded-2xl p-3.5 border border-blue-200">
+                        <div class="text-xs font-black text-blue-900 mb-1.5">🛰️ 导航能算到的路况与红绿灯：</div>
+                        <ul id="summaryNavList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
+                    </div>
+                    <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200">
+                        <div class="text-xs font-black text-amber-900 mb-1.5">🎒 导航算不到的个人插曲：</div>
+                        <ul id="summaryPersonalList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
+                    </div>
+                </div>
+
+                <!-- 辩证思辨金句 -->
+                <div class="bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-200">
+                    <div class="text-xs font-black text-emerald-900 mb-1">💡 课堂辩证思辨金句：</div>
+                    <p id="summaryDialecticText" class="text-xs md:text-sm text-emerald-950 leading-relaxed font-medium"></p>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border-t border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+                <button onclick="closeSummaryModal(); openRecordsModal();" class="bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 font-black px-4 py-2 rounded-xl text-xs cursor-pointer">📋 查看实验记录单</button>
+                <div class="flex gap-2">
+                    <button onclick="closeSummaryModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-black px-4 py-2 rounded-xl text-xs cursor-pointer">关闭</button>
+                    <button onclick="closeSummaryModal(); startNewRandomScenario();" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-5 py-2 rounded-xl text-xs shadow cursor-pointer">🎲 开启下一轮新情境</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 《课堂实验记录单》弹窗 ==================== -->
+    <div id="recordsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="bg-indigo-600 text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-black">📋 《导航给的时间准吗》课堂模拟实验记录单</h2>
+                    <p class="text-xs text-indigo-100 mt-0.5">完整记录每轮出行方式、路线、等红绿灯/过斑马线/买东西耗时与误差分析</p>
+                </div>
+                <button onclick="closeRecordsModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-black cursor-pointer">✕</button>
+            </div>
+            <div class="p-4 overflow-auto flex-1">
+                <table class="w-full text-left border-collapse text-xs md:text-sm">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 border-b-2 border-slate-300">
+                            <th class="py-2.5 px-2.5 font-black">轮次</th>
+                            <th class="py-2.5 px-2.5 font-black">出行方式</th>
+                            <th class="py-2.5 px-2.5 font-black">最终路线</th>
+                            <th class="py-2.5 px-2.5 font-black">途中事件（等灯/过街/购物）</th>
+                            <th class="py-2.5 px-2.5 font-black text-center">初始预计</th>
+                            <th class="py-2.5 px-2.5 font-black text-center">北斗重算</th>
+                            <th class="py-2.5 px-2.5 font-black text-center">实际用时</th>
+                            <th class="py-2.5 px-2.5 font-black">误差</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsTableBody" class="divide-y divide-slate-200"></tbody>
+                </table>
+                <div id="emptyRecordsTip" class="text-center py-12 text-slate-400 font-bold">
+                    还没有完成的模拟记录哦，快点击【出发】体验吧！
+                </div>
+            </div>
+            <div class="bg-slate-50 border-t border-slate-200 px-6 py-3 flex items-center justify-between">
+                <button onclick="clearAllRecords()" class="text-red-600 hover:bg-red-50 font-bold px-4 py-1.5 rounded-xl border border-red-200 text-xs cursor-pointer">🗑️ 清空记录</button>
+                <button onclick="closeRecordsModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black px-5 py-1.5 rounded-xl text-xs cursor-pointer">返回模拟</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 轻量提示条 -->
+    <div id="toastNotice" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs md:text-sm font-bold flex items-center gap-2 max-w-[92vw]">
+        <span id="toastIcon">ℹ️</span>
+        <span id="toastText">提示</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. Web Audio API 温暖马林巴 BGM + 拟真情境音效（零外部依赖）
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.bgmEnabled = true;
+                this.bgmTimer = null;
+                this.bgmStep = 0;
+                this.isBgmRunning = false;
+                this.melody = [
+                    { f: 523.25, d: 0.2 }, { f: 659.25, d: 0.2 }, { f: 783.99, d: 0.2 }, { f: 659.25, d: 0.2 },
+                    { f: 587.33, d: 0.2 }, { f: 659.25, d: 0.2 }, { f: 523.25, d: 0.32 }, { f: 0, d: 0.15 },
+                    { f: 659.25, d: 0.2 }, { f: 783.99, d: 0.2 }, { f: 880.00, d: 0.2 }, { f: 783.99, d: 0.2 },
+                    { f: 659.25, d: 0.2 }, { f: 587.33, d: 0.2 }, { f: 523.25, d: 0.35 }, { f: 0, d: 0.2 }
+                ];
+            }
+            ensure() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            }
+            startBGM() {
+                if (!this.bgmEnabled || this.isBgmRunning) return;
+                this.ensure();
+                if (!this.ctx) return;
+                this.isBgmRunning = true;
+                const tick = () => {
+                    if (!this.bgmEnabled || !this.isBgmRunning) return;
+                    const n = this.melody[this.bgmStep % this.melody.length];
+                    this.bgmStep++;
+                    if (n.f > 0 && this.ctx && this.ctx.state === 'running') {
+                        const now = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const g = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(n.f, now);
+                        g.gain.setValueAtTime(0.001, now);
+                        g.gain.linearRampToValueAtTime(0.022, now + 0.02);
+                        g.gain.exponentialRampToValueAtTime(0.0008, now + n.d + 0.12);
+                        osc.connect(g); g.connect(this.ctx.destination);
+                        osc.start(now); osc.stop(now + n.d + 0.14);
+                    }
+                    this.bgmTimer = setTimeout(tick, 380);
+                };
+                tick();
+            }
+            stopBGM() {
+                this.isBgmRunning = false;
+                if (this.bgmTimer) { clearTimeout(this.bgmTimer); this.bgmTimer = null; }
+            }
+            tone(f, dur = 0.12, type = 'sine', vol = 0.09, delay = 0) {
+                this.ensure();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(f, t);
+                g.gain.setValueAtTime(vol, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(g); g.connect(this.ctx.destination);
+                osc.start(t); osc.stop(t + dur + 0.02);
+            }
+            click() { this.tone(720, 0.06, 'sine', 0.06); }
+            startDing() { this.tone(659.25, 0.11, 'sine', 0.09, 0); this.tone(987.77, 0.18, 'sine', 0.09, 0.09); }
+            whoosh() { this.tone(520, 0.07, 'sine', 0.06, 0); this.tone(680, 0.07, 'sine', 0.05, 0.04); }
+            dodge() { this.tone(587.33, 0.08, 'sine', 0.09, 0); this.tone(880, 0.09, 'sine', 0.09, 0.06); this.tone(1174.66, 0.13, 'sine', 0.09, 0.12); }
+            hit() { this.tone(190, 0.16, 'sawtooth', 0.08, 0); this.tone(130, 0.2, 'sawtooth', 0.08, 0.1); }
+            guardrailWarn() { this.tone(240, 0.12, 'sawtooth', 0.09, 0); this.tone(200, 0.18, 'sawtooth', 0.09, 0.13); }
+            alert() { this.tone(880, 0.09, 'triangle', 0.1, 0); this.tone(1174.66, 0.12, 'triangle', 0.1, 0.09); }
+            recalc() { [783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.1, i * 0.08)); }
+            redTick() { this.tone(440, 0.07, 'square', 0.035, 0); }
+            lookBothWays() { this.tone(587.33, 0.08, 'sine', 0.07, 0); this.tone(783.99, 0.11, 'sine', 0.07, 0.12); }
+            greenCross() { this.tone(659.25, 0.09, 'sine', 0.09, 0); this.tone(880, 0.14, 'sine', 0.09, 0.09); }
+            shopBell() { this.tone(1046.5, 0.14, 'sine', 0.1, 0); this.tone(1318.5, 0.22, 'sine', 0.1, 0.11); }
+            cashRegister() { this.tone(1318.5, 0.08, 'triangle', 0.09, 0); this.tone(1567.98, 0.18, 'triangle', 0.09, 0.08); }
+            horn() { this.tone(330, 0.16, 'sawtooth', 0.06, 0); this.tone(415, 0.22, 'sawtooth', 0.06, 0.18); }
+            rain() { this.tone(920, 0.06, 'sine', 0.05, 0); this.tone(1160, 0.06, 'sine', 0.05, 0.08); }
+            fanfare() {
+                [[523.25,0,0.13],[659.25,0.12,0.13],[783.99,0.24,0.13],[1046.5,0.36,0.35],[783.99,0.58,0.12],[1046.5,0.72,0.45]]
+                    .forEach(([f,t,d]) => this.tone(f, d, 'triangle', 0.11, t));
+            }
+        }
+        const sound = new SoundEngine();
+        document.addEventListener('pointerdown', () => {
+            if (sound.bgmEnabled && !sound.isBgmRunning) sound.startBGM();
+        }, { once: true });
+
+        function toggleBGM() {
+            sound.bgmEnabled = !sound.bgmEnabled;
+            document.getElementById('bgmBtn').textContent = sound.bgmEnabled ? '🎵 音乐：开' : '🔇 音乐：关';
+            if (sound.bgmEnabled) { sound.startBGM(); sound.click(); }
+            else sound.stopBGM();
+        }
+
+        /**
+         * ============================================================================
+         * 2. 严格人车分流几何坐标 (Canvas 1040 x 510) + 3 处均匀斑马线 (22%, 52%, 78%)
+         * ============================================================================
+         */
+        const W = 1040, H = 510;
+        const START_X = 92, END_X = 948;
+        const ROAD_LEN_PX = END_X - START_X;
+
+        const CROSSWALK_XS = [
+            Math.round(START_X + ROAD_LEN_PX * 0.22), // ~280
+            Math.round(START_X + ROAD_LEN_PX * 0.52), // ~537
+            Math.round(START_X + ROAD_LEN_PX * 0.78)  // ~760
+        ];
+
+        const BANDS = {
+            northShop:    { y1: 6,   y2: 74,  yMid: 40 },
+            northWalk:    { y1: 78,  y2: 142, lanes: [98, 126] },
+            greenFence:   { y1: 142, y2: 158 },
+            bikeLane:     { y1: 158, y2: 226, lanes: [178, 208] },
+            midFence:     { y1: 226, y2: 238 },
+            motorLane:    { y1: 238, y2: 338, lanes: [264, 312] },
+            parkingStrip: { y1: 338, y2: 374, yMid: 356 },
+            southWalk:    { y1: 374, y2: 422, lanes: [390, 408], yMid: 398 },
+            southShop:    { y1: 426, y2: 502, yMid: 464 }
+        };
+
+        const VEHICLES = {
+            walk: {
+                key: 'walk', name: '步行', tag: '我', color: '#f59e0b',
+                band: 'northWalk', lanes: BANDS.northWalk.lanes, baseSec: 720, baseDist: 800,
+                obstacles: [
+                    { name: '积水洼', type: 'puddle', penalty: 70 },
+                    { name: '井盖围挡', type: 'manhole', penalty: 80 },
+                    { name: '卸货小摊', type: 'stall', penalty: 75 },
+                    { name: '牵绳小狗', type: 'dog', penalty: 65 }
+                ],
+                congestPenalty: 120, rainPenalty: 160
+            },
+            bike: {
+                key: 'bike', name: '自行车', tag: '我', color: '#10b981',
+                band: 'bikeLane', lanes: BANDS.bikeLane.lanes, baseSec: 450, baseDist: 1100,
+                obstacles: [
+                    { name: '快递三轮卸货', type: 'trike', penalty: 85 },
+                    { name: '洒水湿滑路', type: 'wet', penalty: 75 },
+                    { name: '慢行买菜车', type: 'slowcart', penalty: 80 }
+                ],
+                congestPenalty: 150, rainPenalty: 130
+            },
+            ebike: {
+                key: 'ebike', name: '家长电动车', tag: '家长+我', color: '#0ea5e9',
+                band: 'bikeLane', lanes: BANDS.bikeLane.lanes, baseSec: 330, baseDist: 1300,
+                obstacles: [
+                    { name: '快递三轮卸货', type: 'trike', penalty: 90 },
+                    { name: '洒水湿滑路', type: 'wet', penalty: 80 },
+                    { name: '慢行买菜车', type: 'slowcart', penalty: 85 }
+                ],
+                congestPenalty: 190, rainPenalty: 110
+            },
+            car: {
+                key: 'car', name: '家长开车', tag: '家长+我', color: '#3b82f6',
+                band: 'motorLane', lanes: BANDS.motorLane.lanes, baseSec: 270, baseDist: 1500,
+                obstacles: [
+                    { name: '公交进站', type: 'busstop', penalty: 110 },
+                    { name: '环卫洒水车', type: 'sprinkler', penalty: 100 },
+                    { name: '道路养护车', type: 'maint', penalty: 120 }
+                ],
+                congestPenalty: 270, rainPenalty: 80
+            }
+        };
+
+        // 4条完整可选路线（店铺避开3处斑马线横坐标，分布清晰好看）
+        const ROUTES = {
+            A: {
+                id: 'A', name: '镇中心主路', distFactor: 1.0, bgTint: '#f8fafc',
+                crosswalks: CROSSWALK_XS,
+                shops: [
+                    { id: 'A1', side: 'north', x: 180, name: '晨光文具店', emoji: '✏️', sec: 100, color: '#3b82f6' },
+                    { id: 'A2', side: 'north', x: 410, name: '热乎早餐铺', emoji: '🥛', sec: 120, color: '#f97316' },
+                    { id: 'A3', side: 'north', x: 865, name: '镇中心书店', emoji: '📚', sec: 145, color: '#8b5cf6' },
+                    { id: 'A4', side: 'south', x: 180, name: '安心小卖部', emoji: '🏪', sec: 95,  color: '#06b6d4' },
+                    { id: 'A5', side: 'south', x: 648, name: '鲜果小铺',   emoji: '🍎', sec: 110, color: '#10b981' },
+                    { id: 'A6', side: 'south', x: 865, name: '清甜奶茶铺', emoji: '🧋', sec: 130, color: '#ec4899' }
+                ]
+            },
+            B: {
+                id: 'B', name: '清溪滨河路', distFactor: 0.9375, bgTint: '#f0fdf4',
+                crosswalks: CROSSWALK_XS,
+                shops: [
+                    { id: 'B1', side: 'north', x: 180, name: '清溪文具屋', emoji: '🖊️', sec: 100, color: '#2563eb' },
+                    { id: 'B2', side: 'north', x: 410, name: '河畔早点摊', emoji: '🥟', sec: 115, color: '#f59e0b' },
+                    { id: 'B3', side: 'north', x: 865, name: '绘本小书屋', emoji: '📖', sec: 140, color: '#7c3aed' },
+                    { id: 'B4', side: 'south', x: 180, name: '社区小卖部', emoji: '🧃', sec: 95,  color: '#0891b2' },
+                    { id: 'B5', side: 'south', x: 648, name: '生态鲜果店', emoji: '🍊', sec: 105, color: '#16a34a' },
+                    { id: 'B6', side: 'south', x: 865, name: '鲜果茶饮铺', emoji: '🍹', sec: 120, color: '#db2777' }
+                ]
+            },
+            C: {
+                id: 'C', name: '文化街绕行线', distFactor: 1.1875, bgTint: '#eef2ff',
+                crosswalks: CROSSWALK_XS,
+                shops: [
+                    { id: 'C1', side: 'north', x: 180, name: '文化文具行', emoji: '📐', sec: 105, color: '#4f46e5' },
+                    { id: 'C2', side: 'north', x: 410, name: '暖心烘焙坊', emoji: '🥐', sec: 125, color: '#ea580c' },
+                    { id: 'C3', side: 'north', x: 865, name: '新华书店',   emoji: '📚', sec: 150, color: '#6d28d9' },
+                    { id: 'C4', side: 'south', x: 180, name: '便民小超市', emoji: '🛒', sec: 100, color: '#0284c7' },
+                    { id: 'C5', side: 'south', x: 648, name: '四季水果铺', emoji: '🍓', sec: 110, color: '#059669' },
+                    { id: 'C6', side: 'south', x: 865, name: '冰爽果饮吧', emoji: '🥤', sec: 120, color: '#e11d48' }
+                ]
+            },
+            D: {
+                id: 'D', name: '田园大道', distFactor: 1.1, bgTint: '#fffbeb',
+                crosswalks: CROSSWALK_XS,
+                shops: [
+                    { id: 'D1', side: 'north', x: 180, name: '田园文具社', emoji: '📏', sec: 95,  color: '#0d9488' },
+                    { id: 'D2', side: 'north', x: 410, name: '农家豆浆铺', emoji: '🥣', sec: 115, color: '#d97706' },
+                    { id: 'D3', side: 'north', x: 865, name: '阳光小书吧', emoji: '📗', sec: 135, color: '#7c3aed' },
+                    { id: 'D4', side: 'south', x: 180, name: '村口便利店', emoji: '🏪', sec: 90,  color: '#0284c7' },
+                    { id: 'D5', side: 'south', x: 648, name: '果园直营店', emoji: '🍉', sec: 110, color: '#16a34a' },
+                    { id: 'D6', side: 'south', x: 865, name: '蜂蜜柠檬铺', emoji: '🍋', sec: 120, color: '#ca8a04' }
+                ]
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 3. 全局仿真状态与四步绝不卡死过马路状态机
+         * ============================================================================
+         */
+        let state = {
+            roundCount: 0,
+            isComplexMode: false,
+            isManualMode: true,
+            speedMult: 1,
+
+            routeId: 'A',
+            vehicle: 'walk',
+
+            isPlaying: false,
+            hasCompleted: false,
+            progress: 0,
+            subLane: 0,
+            side: 'north', // 'north' (北侧人行道/非机动/机动主干道) 或 'south' (南侧人行道)
+            playerX: START_X,
+            playerY: BANDS.northWalk.lanes[0],
+            targetY: BANDS.northWalk.lanes[0],
+            facing: 'right', // 'right' | 'left' | 'down' | 'up'
+            walkCycle: 0,
+
+            isDragging: false,
+            guardrailFlashTimer: 0,
+            highlightCrosswalkX: null,
+
+            // 严密四步过马路 & 进店状态机：
+            // 'normal' | 'approach_crosswalk' | 'wait_ped_light' | 'crossing_zebra' | 'goto_shop' | 'shopping'
+            // 家长小汽车去北侧店铺专属闭环：
+            // 'car_park_for_north' -> 'approach_crosswalk' -> 'wait_ped_light' -> 'crossing_zebra' -> 'goto_shop' -> 'shopping'
+            // -> 'approach_crosswalk' (回南侧) -> 'wait_ped_light' -> 'crossing_zebra' -> 'return_to_car' -> 'normal'
+            actionMode: 'normal',
+            targetCrosswalk: null,
+            crossDirection: 'down', // 'down' (北->南) | 'up' (南->北)
+            crossLookTimer: 0,      // 绿灯时「一停二看三通过」0.8秒停顿
+            pedWaitLogged: false,
+            pendingShop: null,
+            shoppingElapsed: 0,
+            shoppingDuration: 1.6,
+            visitedShops: new Set(),
+
+            // 家长小汽车靠边停靠后下车牵娃过马路状态
+            carParkedMode: false,
+            parkedCarX: 0,
+            parkedCarY: BANDS.parkingStrip.yMid,
+
+            lights: [], // { x, motorState: 'green'|'yellow'|'red', timer }
+            isWaitingMotorRed: false,
+
+            // 细分计时
+            initialEtaSec: 720,
+            dynamicEtaSec: 720,
+            actualSimSec: 0,
+            redWaitTotalSec: 0,
+            crossTotalSec: 0,
+            shopTotalSec: 0,
+            otherPenaltySec: 0,
+
+            recalcTriggered: false,
+            hasCongestion: false,
+            hasRain: false,
+            friendJoined: false,
+            routeSwitchCount: 0,
+
+            obstacles: [],
+            npcs: [],
+            floatTexts: [],
+            rainDrops: [],
+            confetti: [],
+
+            dodgedCount: 0,
+            shopCount: 0,
+            navLogs: [],
+            personalLogs: [],
+
+            lastRoundSnapshot: null,
+            isReviewMode: false,
+            historyRecords: [],
+            lastRandomSig: '',
+            _openEv: null,
+
+            lastFrameTs: 0,
+            dashOffset: 0,
+            redTickAccum: 0
+        };
+
+        function fmtSec(sec) {
+            const s = Math.max(0, Math.round(sec));
+            const m = Math.floor(s / 60), r = s % 60;
+            return `${String(m).padStart(2, '0')}分${String(r).padStart(2, '0')}秒`;
+        }
+        function fmtShort(sec) {
+            const m = Math.floor(sec / 60), r = sec % 60;
+            if (m === 0) return `+${r}秒`;
+            return r === 0 ? `+${m}分00秒` : `+${m}分${String(r).padStart(2, '0')}秒`;
+        }
+        function showToast(msg, icon = 'ℹ️') {
+            const el = document.getElementById('toastNotice');
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastText').textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+        function addLiveLog(text, type = 'normal') {
+            const box = document.getElementById('liveLogBox');
+            if (box.children.length === 1 && box.children[0].classList.contains('text-slate-400')) box.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = type === 'nav' ? 'text-blue-700 font-bold' : (type === 'good' ? 'text-emerald-700 font-bold' : 'text-amber-800 font-medium');
+            div.textContent = text;
+            box.prepend(div);
+        }
+
+        function updateCrosswalkBtnLabel() {
+            const btn = document.getElementById('crosswalkActionBtn');
+            if (!btn) return;
+            if (state.side === 'south') {
+                btn.textContent = '🚸 走斑马线回北侧';
+                btn.className = "bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-black px-4 py-2 rounded-xl text-xs md:text-sm shadow-sm transition cursor-pointer";
+            } else {
+                btn.textContent = '🚸 走斑马线去马路对面';
+                btn.className = "bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black px-4 py-2 rounded-xl text-xs md:text-sm shadow-sm transition cursor-pointer";
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. 初始化 3 处联动红绿灯与热闹 NPC（严格朝向与斑马线礼让停车）
+         * ============================================================================
+         */
+        function initLightsForRoute(routeId) {
+            const xs = ROUTES[routeId].crosswalks;
+            state.lights = xs.map((x, idx) => ({
+                x,
+                motorState: idx === 1 ? 'red' : 'green',
+                timer: idx === 0 ? 5 : (idx === 1 ? 4 : 6)
+            }));
+        }
+
+        function initNPCs() {
+            state.npcs = [];
+            const pedColors = ['#f472b6', '#818cf8', '#fbbf24', '#34d399', '#fb7185', '#38bdf8'];
+            const carColors = ['#60a5fa', '#f87171', '#a78bfa', '#fb923c', '#2dd4bf'];
+
+            for (let i = 0; i < 6; i++) {
+                const isSouth = i >= 4;
+                const dir = i % 2 === 0 ? 1 : -1;
+                state.npcs.push({
+                    type: 'ped',
+                    x: START_X + 60 + Math.random() * (ROAD_LEN_PX - 120),
+                    y: isSouth ? BANDS.southWalk.yMid : BANDS.northWalk.lanes[i % 2],
+                    dir,
+                    speed: 24 + Math.random() * 14,
+                    color: pedColors[i % pedColors.length],
+                    phase: Math.random() * 6
+                });
+            }
+            for (let i = 0; i < 4; i++) {
+                state.npcs.push({
+                    type: i % 2 === 0 ? 'bike' : 'ebike',
+                    x: START_X + 70 + i * 200,
+                    y: BANDS.bikeLane.lanes[i % 2],
+                    dir: 1,
+                    speed: 48 + Math.random() * 18,
+                    color: i % 2 === 0 ? '#10b981' : '#06b6d4',
+                    phase: Math.random() * 6
+                });
+            }
+            for (let i = 0; i < 5; i++) {
+                const isBus = i === 1;
+                state.npcs.push({
+                    type: isBus ? 'bus' : 'car',
+                    x: START_X + 40 + i * 170,
+                    y: BANDS.motorLane.lanes[i % 2],
+                    dir: 1,
+                    speed: isBus ? 54 : (72 + Math.random() * 22),
+                    color: isBus ? '#22c55e' : carColors[i % carColors.length],
+                    phase: 0
+                });
+            }
+        }
+
+        function initRain() {
+            state.rainDrops = [];
+            for (let i = 0; i < 75; i++) {
+                state.rainDrops.push({ x: Math.random() * W, y: Math.random() * H, len: 11 + Math.random() * 11, spd: 280 + Math.random() * 140 });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. 自定义 Canvas 2D 扁平卡通矢量图形（100% 精准朝向）
+         * ============================================================================
+         */
+        function drawRoundRect(x, y, w, h, r, fill, stroke = null, lw = 2) {
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, r);
+            if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        }
+
+        // 1) 9岁小学生步行（facing: 'right' | 'left' | 'down' | 'up'）
+        function drawStudentVector(x, y, facing, cycle, isFriend = false, isLooking = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            const swing = Math.sin(cycle * 9) * 5;
+            const outline = '#3f2e21';
+
+            if (facing === 'down' || facing === 'up') {
+                const lookShift = isLooking ? Math.sin(performance.now() / 160) * 3.5 : 0;
+                ctx.fillStyle = 'rgba(15,23,42,0.16)';
+                ctx.beginPath(); ctx.ellipse(0, 14, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(-4, 13 + swing * 0.5); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(4, 5); ctx.lineTo(4, 13 - swing * 0.5); ctx.stroke();
+                drawRoundRect(-8, -5, 16, 13, 5, isFriend ? '#fbcfe8' : '#ffffff', outline, 1.8);
+                if (facing === 'up') {
+                    drawRoundRect(-7, -4, 14, 11, 4, isFriend ? '#ec4899' : '#2563eb', outline, 1.5);
+                } else {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(4, -4); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill();
+                }
+                ctx.beginPath(); ctx.arc(0, -12, 8.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.8; ctx.stroke();
+                if (isFriend) {
+                    ctx.fillStyle = '#451a03';
+                    ctx.beginPath(); ctx.arc(-9, -12, 3.5, 0, Math.PI * 2); ctx.arc(9, -12, 3.5, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath(); ctx.arc(0, -14, 8.5, Math.PI, 0); ctx.fill(); ctx.stroke();
+                }
+                if (facing === 'down') {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath(); ctx.arc(-3 + lookShift, -11, 1.6, 0, Math.PI * 2); ctx.arc(3 + lookShift, -11, 1.6, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+                return;
+            }
+
+            if (facing === 'left') ctx.scale(-1, 1);
+
+            ctx.fillStyle = 'rgba(15,23,42,0.16)';
+            ctx.beginPath(); ctx.ellipse(0, 14, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+            drawRoundRect(-12, -5, 8, 12, 3, isFriend ? '#ec4899' : '#2563eb', outline, 1.6);
+
+            ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 3.8; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-1, 6); ctx.lineTo(-1 + swing, 14); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(1, 6); ctx.lineTo(1 - swing, 14); ctx.stroke();
+
+            drawRoundRect(-6, -5, 13, 13, 4.5, isFriend ? '#fbcfe8' : '#ffffff', outline, 1.6);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(7, -1); ctx.lineTo(3, 2); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#fde6c8'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(2, -1); ctx.lineTo(5 - swing * 0.6, 5); ctx.stroke();
+
+            ctx.beginPath(); ctx.arc(1, -12, 8.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.6; ctx.stroke();
+
+            if (isFriend) {
+                ctx.fillStyle = '#451a03';
+                ctx.beginPath(); ctx.arc(0, -14, 8.2, Math.PI * 0.85, Math.PI * 2.05); ctx.fill();
+                ctx.beginPath(); ctx.arc(-8, -11, 3.8, 0, Math.PI * 2); ctx.fill();
+            } else {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.arc(1, -14, 8.2, Math.PI, 0); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#eab308';
+                ctx.beginPath(); ctx.ellipse(9, -14, 5, 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(5, -11.5, 1.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fda4af';
+            ctx.beginPath(); ctx.arc(3.5, -9, 1.8, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        // 家长牵着小学生过斑马线（用于小汽车靠边停靠后过街）
+        function drawParentAndChildWalk(x, y, facing, cycle, isLooking = false) {
+            ctx.save();
+            // 家长在左，牵着右边的小学生
+            ctx.translate(x - 12, y - 3);
+            const swing = Math.sin(cycle * 8) * 4;
+            const outline = '#1e293b';
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(-3, 15 + swing * 0.5); ctx.moveTo(3, 6); ctx.lineTo(3, 15 - swing * 0.5); ctx.stroke();
+            drawRoundRect(-8, -7, 16, 15, 5, '#3b82f6', outline, 1.6);
+            ctx.beginPath(); ctx.arc(0, -14, 7.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(0, -16, 7.5, Math.PI, 0); ctx.fill();
+            ctx.restore();
+
+            drawStudentVector(x + 11, y + 1, facing, cycle, false, isLooking);
+        }
+
+        // 2) 骑自行车（车头/车篮严格朝前进方向）
+        function drawBikeVector(x, y, cycle, helmetColor = '#3b82f6', frameColor = '#10b981', facing = 'right') {
+            ctx.save();
+            ctx.translate(x, y);
+            if (facing === 'left') ctx.scale(-1, 1);
+            const outline = '#334155';
+            [-13, 13].forEach(wx => {
+                ctx.beginPath(); ctx.arc(wx, 8, 7.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.4; ctx.stroke();
+                const a = cycle * 12;
+                ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(wx - Math.cos(a) * 6, 8 - Math.sin(a) * 6);
+                ctx.lineTo(wx + Math.cos(a) * 6, 8 + Math.sin(a) * 6);
+                ctx.stroke();
+            });
+            ctx.strokeStyle = frameColor; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-13, 8); ctx.lineTo(-2, -1); ctx.lineTo(10, -1); ctx.lineTo(13, 8);
+            ctx.moveTo(-2, -1); ctx.lineTo(0, 8); ctx.lineTo(10, -1);
+            ctx.moveTo(10, -1); ctx.lineTo(9, -8); ctx.lineTo(13, -9);
+            ctx.stroke();
+            drawRoundRect(11, -7, 7, 6, 1.5, '#f59e0b', outline, 1.2);
+            drawRoundRect(-8, -12, 11, 11, 4, '#ffffff', outline, 1.5);
+            ctx.strokeStyle = '#fde6c8'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(10, -8); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, -18, 6.8, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = helmetColor;
+            ctx.beginPath(); ctx.arc(0, -19.5, 7, Math.PI, 0); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(3.8, -17.5, 1.4, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        // 3) 家长电动车接送（前座家长 + 后座黄头盔小学生）
+        function drawEBikeVector(x, y, cycle, isPlayer = true, facing = 'right') {
+            ctx.save();
+            ctx.translate(x, y);
+            if (facing === 'left') ctx.scale(-1, 1);
+            const outline = '#1e293b';
+            [-16, 16].forEach(wx => {
+                ctx.beginPath(); ctx.arc(wx, 9, 7, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b'; ctx.fill();
+                ctx.beginPath(); ctx.arc(wx, 9, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#cbd5e1'; ctx.fill();
+            });
+            drawRoundRect(-21, -2, 39, 11, 5, isPlayer ? '#10b981' : '#06b6d4', outline, 1.6);
+            drawRoundRect(12, -13, 8, 16, 4, '#ecfdf5', outline, 1.5);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(20, -6, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-22, 0, 3, 5);
+
+            // 后座：9岁小学生
+            drawRoundRect(-17, -14, 10, 12, 4, '#ffffff', outline, 1.4);
+            ctx.beginPath(); ctx.arc(-11, -19, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(-11, -20.5, 6.2, Math.PI, 0); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(-7.5, -18.5, 1.2, 0, Math.PI * 2); ctx.fill();
+
+            // 前座：家长
+            drawRoundRect(-2, -17, 12, 15, 4.5, '#334155', outline, 1.4);
+            ctx.strokeStyle = '#fde6c8'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.moveTo(8, -11); ctx.lineTo(14, -10); ctx.stroke();
+            ctx.beginPath(); ctx.arc(4, -23, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = outline; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath(); ctx.arc(4, -24.5, 7.2, Math.PI, 0); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(8, -22.5, 1.3, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        // 4) 家长开车接送（黄大灯朝前，透明车窗可见前排家长+后排小学生）
+        function drawCarVector(x, y, bodyColor = '#38bdf8', isPlayer = true, hazardOn = false, emptyCar = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            const outline = '#1e293b';
+            drawRoundRect(-22, -17, 36, 15, [8, 10, 2, 2], bodyColor, outline, 1.8);
+            drawRoundRect(-18, -14, 29, 10, 4, '#e0f2fe', '#0284c7', 1.2);
+
+            if (isPlayer && !emptyCar) {
+                ctx.beginPath(); ctx.arc(-10, -8.5, 3.6, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde6c8'; ctx.fill();
+                ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(-10, -9.5, 3.8, Math.PI, 0); ctx.fill();
+                ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(-8, -8.5, 0.9, 0, Math.PI * 2); ctx.fill();
+
+                ctx.beginPath(); ctx.arc(3, -9, 4.2, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde6c8'; ctx.fill();
+                ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(5.2, -9, 1, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.moveTo(8, -5); ctx.lineTo(10, -9); ctx.stroke();
+            }
+
+            drawRoundRect(-28, -4, 58, 15, [5, 9, 4, 4], bodyColor, outline, 1.8);
+            drawRoundRect(25, -1, 5, 6, 2, '#fde047');
+            drawRoundRect(-29, -1, 4, 6, 1.5, '#ef4444');
+
+            if (hazardOn && Math.floor(performance.now() / 260) % 2 === 0) {
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath(); ctx.arc(28, 2, 5.5, 0, Math.PI * 2); ctx.arc(-28, 2, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
+
+            [-16, 16].forEach(wx => {
+                ctx.beginPath(); ctx.arc(wx, 11, 6.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#0f172a'; ctx.fill();
+                ctx.beginPath(); ctx.arc(wx, 11, 2.8, 0, Math.PI * 2);
+                ctx.fillStyle = '#cbd5e1'; ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        function drawBusVector(x, y, color = '#22c55e') {
+            ctx.save();
+            ctx.translate(x, y);
+            drawRoundRect(-30, -14, 60, 24, [5, 8, 4, 4], color, '#14532d', 1.8);
+            for (let wx = -24; wx <= 14; wx += 13) drawRoundRect(wx, -10, 10, 9, 2, '#dcfce7', '#15803d', 1);
+            drawRoundRect(26, 2, 4, 5, 1.5, '#fde047');
+            drawRoundRect(-30, 2, 3, 5, 1, '#ef4444');
+            [-18, 18].forEach(wx => { ctx.beginPath(); ctx.arc(wx, 11, 5.8, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill(); });
+            ctx.restore();
+        }
+
+        function drawNPCPedVector(x, y, dir, color, phase) {
+            ctx.save();
+            ctx.translate(x, y);
+            if (dir < 0) ctx.scale(-1, 1);
+            const swing = Math.sin(phase) * 3.5;
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(swing, 10); ctx.moveTo(0, 4); ctx.lineTo(-swing, 10); ctx.stroke();
+            drawRoundRect(-4.5, -5, 9, 10, 3.5, color, '#334155', 1.2);
+            ctx.beginPath(); ctx.arc(0.5, -10, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fde6c8'; ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.stroke();
+            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(3.2, -10, 1.1, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * 6. 零门槛触发过马路的核心函数（4种方式统一入口，绝不卡死）
+         * ============================================================================
+         */
+        function findNearestCrosswalk(x) {
+            let best = state.lights[0];
+            let minD = Math.abs(best.x - x);
+            state.lights.forEach(l => {
+                const d = Math.abs(l.x - x);
+                if (d < minD) { minD = d; best = l; }
+            });
+            return best;
+        }
+
+        function startCrosswalkProcedure(targetDir, specificLight = null, pendingShop = null) {
+            if (state.hasCompleted) return;
+            // 无论未出发还是暂停，触发过马路都立即自动启动！
+            if (!state.isPlaying) {
+                state.isPlaying = true;
+                updatePlayBtnUI();
+            }
+            const cw = specificLight || findNearestCrosswalk(state.playerX);
+            state.targetCrosswalk = cw;
+            state.crossDirection = targetDir; // 'down' 或 'up'
+            state.pendingShop = pendingShop;
+            state.pedWaitLogged = false;
+            state.highlightCrosswalkX = cw.x;
+
+            // 如果是家长开车且要去北侧（过马路），先靠边在南侧停靠区停稳并亮双闪，再牵娃下车走斑马线
+            if (state.vehicle === 'car' && !state.carParkedMode && targetDir === 'up') {
+                state.actionMode = 'car_park_for_north';
+                state.targetY = BANDS.parkingStrip.yMid;
+                sound.click();
+                document.getElementById('voiceBanner').textContent = '🚗 家长先在路边临时停靠区靠边打双闪停车，再牵着孩子走斑马线去北侧！';
+                return;
+            }
+
+            state.actionMode = 'approach_crosswalk';
+            sound.click();
+            document.getElementById('voiceBanner').textContent = targetDir === 'down'
+                ? '🚸 正在前往最近斑马线，准备安全过马路去南侧！'
+                : '🚸 正在前往最近斑马线，准备安全过马路回北侧！';
+        }
+
+        function requestCrosswalkToggle() {
+            if (state.hasCompleted) { showToast('已经到达东方小学啦！点击【重启新情境】再来一轮吧！', '🏫'); return; }
+            if (state.vehicle === 'car' && !state.carParkedMode) {
+                // 家长开车时点底部过马路按钮：靠边停车打双闪牵娃去北侧体验过斑马线
+                startCrosswalkProcedure('up', null, null);
+                return;
+            }
+            const nextDir = state.side === 'north' ? 'down' : 'up';
+            startCrosswalkProcedure(nextDir, null, null);
+        }
+
+        function requestVisitShop(shop) {
+            if (state.hasCompleted) return;
+            if (state.visitedShops.has(shop.id)) {
+                showToast(`刚才已经在【${shop.name}】买过东西啦！`, '✓');
+                return;
+            }
+            if (!state.isPlaying) { state.isPlaying = true; updatePlayBtnUI(); }
+
+            // 家长开车：去南侧店铺直接靠边停靠打双闪买；去北侧店铺则先靠边停靠打双闪，再牵娃走斑马线去北侧买完回来上车！
+            if (state.vehicle === 'car' && !state.carParkedMode) {
+                if (shop.side === 'south') {
+                    state.pendingShop = shop;
+                    state.actionMode = 'car_park_for_south';
+                    state.targetY = BANDS.parkingStrip.yMid;
+                    sound.click();
+                    document.getElementById('voiceBanner').textContent = `🚗 正在靠边驶入临时停靠区，打双闪去【${shop.name}】买东西！`;
+                    return;
+                } else {
+                    startCrosswalkProcedure('up', findNearestCrosswalk(shop.x), shop);
+                    return;
+                }
+            }
+
+            // 步行 / 自行车 / 家长电动车：如果目标店铺在对面，自动前往最近斑马线安全过马路后再进店
+            if (shop.side !== state.side) {
+                startCrosswalkProcedure(shop.side === 'south' ? 'down' : 'up', findNearestCrosswalk(state.playerX), shop);
+                return;
+            }
+
+            // 同侧店铺：直接前往门口买东西
+            state.pendingShop = shop;
+            state.actionMode = 'goto_shop';
+            sound.click();
+        }
+
+        /**
+         * ============================================================================
+         * 7. 顶部与右侧交互控制 + 即时障碍投放
+         * ============================================================================
+         */
+        function setSpeedMultiplier(mult) {
+            sound.click();
+            state.speedMult = mult;
+            [0.5, 1, 2, 4].forEach(m => {
+                const btn = document.getElementById(`spdBtn_${m}`);
+                btn.className = m === mult
+                    ? "px-2.5 py-1 rounded-lg text-xs font-black bg-blue-600 text-white cursor-pointer transition"
+                    : "px-2.5 py-1 rounded-lg text-xs font-black text-slate-600 hover:bg-slate-100 cursor-pointer transition";
+            });
+            updatePlayBtnUI();
+        }
+
+        function toggleDifficulty() {
+            sound.click();
+            state.isComplexMode = !state.isComplexMode;
+            const btn = document.getElementById('diffBtn');
+            btn.textContent = state.isComplexMode ? '🌟 复杂版（遇好朋友）' : '🌱 简单版';
+            btn.className = state.isComplexMode
+                ? "bg-pink-600 hover:bg-pink-700 text-white font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer"
+                : "bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer";
+        }
+
+        function toggleControlMode() {
+            sound.click();
+            state.isManualMode = !state.isManualMode;
+            const btn = document.getElementById('controlBtn');
+            btn.textContent = state.isManualMode ? '🖐️ 手动控制' : '🤖 自动演示';
+            btn.className = state.isManualMode
+                ? "bg-blue-600 hover:bg-blue-700 text-white font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer"
+                : "bg-indigo-600 hover:bg-indigo-700 text-white font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer";
+        }
+
+        function togglePlayPause() {
+            if (state.hasCompleted) {
+                resetRound(state.roundCount, state.routeId, state.vehicle, state._openEv, state.isReviewMode);
+                state.isPlaying = true;
+                sound.startDing();
+                updatePlayBtnUI();
+                return;
+            }
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying) sound.startDing(); else sound.click();
+            updatePlayBtnUI();
+        }
+
+        function updatePlayBtnUI() {
+            const icon = document.getElementById('playPauseIcon');
+            const text = document.getElementById('playPauseText');
+            const badge = document.getElementById('speedStatusBadge');
+            if (state.hasCompleted) {
+                icon.textContent = '🔄'; text.textContent = '再走一遍'; badge.textContent = '已到达学校';
+            } else if (state.isPlaying) {
+                icon.textContent = '⏸️'; text.textContent = '暂停'; badge.textContent = `行进中 (${state.speedMult}x)`;
+            } else {
+                icon.textContent = '▶️'; text.textContent = state.progress > 0 ? '继续' : '出发'; badge.textContent = state.progress > 0 ? '已暂停' : '准备出发';
+            }
+        }
+
+        function selectVehicle(vKey, silent = false) {
+            if (!silent) sound.click();
+            state.vehicle = vKey;
+            const v = VEHICLES[vKey];
+            ['walk', 'bike', 'ebike', 'car'].forEach(k => {
+                const btn = document.getElementById(`vehBtn_${k}`);
+                btn.className = k === vKey
+                    ? "p-2.5 rounded-2xl border-2 border-blue-600 bg-blue-50 flex items-center gap-2 text-left transition cursor-pointer"
+                    : "p-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center gap-2 text-left transition cursor-pointer";
+            });
+
+            state.actionMode = 'normal';
+            state.carParkedMode = false;
+            state.side = 'north';
+            state.subLane = 0;
+            state.facing = 'right';
+            state.playerY = v.lanes[0];
+            state.targetY = v.lanes[0];
+            state.obstacles = [];
+            state.pendingShop = null;
+            updateCrosswalkBtnLabel();
+
+            const distFactor = ROUTES[state.routeId].distFactor;
+            state.initialEtaSec = Math.round(v.baseSec * distFactor);
+            if (!state.recalcTriggered) state.dynamicEtaSec = state.initialEtaSec;
+
+            document.getElementById('obsHintSub').textContent = v.obstacles.map(o => o.name).join(' / ');
+            document.getElementById('lblCongest').textContent = fmtShort(v.congestPenalty);
+            document.getElementById('lblRain').textContent = fmtShort(v.rainPenalty);
+            updateDashboardUI();
+        }
+
+        function switchRoute(newRouteId, silent = false) {
+            if (state.routeId === newRouteId && !silent) return;
+            const wasMidTrip = state.progress > 0.02 && !state.hasCompleted;
+            state.routeId = newRouteId;
+            const r = ROUTES[newRouteId];
+
+            ['A', 'B', 'C', 'D'].forEach(id => {
+                const btn = document.getElementById(`routeBtn_${id}`);
+                btn.className = id === newRouteId
+                    ? "text-left p-2 rounded-xl border-2 border-blue-600 bg-blue-50 transition cursor-pointer shadow-2xs"
+                    : "text-left p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition cursor-pointer";
+            });
+
+            initLightsForRoute(newRouteId);
+            state.obstacles = [];
+            const v = VEHICLES[state.vehicle];
+            const newBaseSec = Math.round(v.baseSec * r.distFactor);
+
+            if (wasMidTrip) {
+                state.routeSwitchCount += 1;
+                sound.recalc();
+                if (state.hasCongestion && newRouteId === 'C') {
+                    state.hasCongestion = false;
+                    addLiveLog(`🔀 机智切换至【${r.name}】，成功绕开主路拥堵！`, 'good');
+                    state.navLogs.push(`🔀 途中手动切换至【${r.name}】，成功绕开拥堵`);
+                } else {
+                    addLiveLog(`🔀 途中切换至【${r.name}】，北斗动态重算！`, 'nav');
+                    state.navLogs.push(`🔀 途中切换至【${r.name}】`);
+                }
+                state.dynamicEtaSec = Math.round(newBaseSec + (state.hasCongestion ? v.congestPenalty : 0));
+                triggerRecalcFlash();
+                document.getElementById('voiceBanner').textContent = `🛰️ 已切换至【${r.name}】，北斗动态预计更新为 ${fmtSec(state.dynamicEtaSec)}！`;
+                spawnFloatText(state.playerX, state.playerY - 36, `🔀 切换至${r.name}!`, '#2563eb');
+            } else {
+                if (!silent) sound.click();
+                state.initialEtaSec = newBaseSec;
+                state.dynamicEtaSec = newBaseSec;
+                document.getElementById('voiceBanner').textContent = `已选择【${r.name}】，预计用时 ${fmtSec(newBaseSec)}，点击【出发】开始模拟！`;
+            }
+            updateDashboardUI();
+        }
+
+        function cycleNextRoute() {
+            const order = ['A', 'B', 'C', 'D'];
+            switchRoute(order[(order.indexOf(state.routeId) + 1) % order.length]);
+        }
+
+        function moveSubLane(idx) {
+            if (state.actionMode !== 'normal' || state.hasCompleted) return;
+            const lanes = state.side === 'south' ? BANDS.southWalk.lanes : VEHICLES[state.vehicle].lanes;
+            if (state.subLane !== idx) {
+                state.subLane = idx;
+                state.targetY = lanes[idx];
+                sound.whoosh();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp') { e.preventDefault(); moveSubLane(0); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); moveSubLane(1); }
+        });
+
+        function spawnImmediateObstacle() {
+            if (state.hasCompleted) { showToast('本轮已结束，请先点击【重启新情境】！', '🏫'); return; }
+            if (!state.isPlaying) { state.isPlaying = true; updatePlayBtnUI(); }
+            const v = VEHICLES[state.vehicle];
+            const spawnX = state.playerX + 165;
+            if (spawnX > END_X - 45) { showToast('快到东方小学门口啦，来不及投放咯！', '🏫'); return; }
+            const tpl = v.obstacles[Math.floor(Math.random() * v.obstacles.length)];
+            state.obstacles.push({
+                x: spawnX, subLane: state.subLane, side: state.side,
+                name: tpl.name, type: tpl.type, penalty: tpl.penalty,
+                resolved: false, outcome: null
+            });
+            sound.alert();
+            showToast(`⚡ 正前方出现【${tpl.name}】，快变道躲避！`, '⚠️');
+        }
+
+        function triggerNextRedLight() {
+            if (state.hasCompleted) return;
+            const nextL = state.lights.find(l => l.x > state.playerX + 15) || state.lights[state.lights.length - 1];
+            nextL.motorState = 'red';
+            nextL.timer = 5.5;
+            sound.redTick();
+            addLiveLog('🚦 前方路口红灯加长（斑马线同步亮起行人绿灯）！', 'nav');
+            showToast('🚦 前方路口已转为红灯！', '🚦');
+        }
+
+        function triggerCongestion(silent = false) {
+            if (state.hasCompleted || state.hasCongestion) return;
+            state.hasCongestion = true;
+            const v = VEHICLES[state.vehicle];
+            state.dynamicEtaSec += v.congestPenalty;
+            triggerRecalcFlash();
+            if (!silent) sound.horn();
+            addLiveLog(`🏮 逢圩日高峰拥堵！北斗重算预计 ${fmtSec(state.dynamicEtaSec)}`, 'nav');
+            state.navLogs.push(`🏮 逢圩日高峰拥堵，北斗动态重算（${fmtShort(v.congestPenalty)}）`);
+            document.getElementById('voiceBanner').textContent = `⚠️ 北斗提示：前方逢圩日高峰拥堵，道路变红！可点击【文化街绕行线】绕行！`;
+            updateDashboardUI();
+        }
+
+        function triggerRain(silent = false) {
+            if (state.hasCompleted || state.hasRain) return;
+            state.hasRain = true;
+            const v = VEHICLES[state.vehicle];
+            state.otherPenaltySec += v.rainPenalty;
+            if (!silent) sound.rain();
+            addLiveLog(`🌧️ 突发阵雨，路面湿滑整体降速（${fmtShort(v.rainPenalty)}）`, 'normal');
+            state.personalLogs.push(`🌧️ 突发阵雨湿滑慢行（${fmtShort(v.rainPenalty)}）`);
+            document.getElementById('voiceBanner').textContent = `🌧️ 突发阵雨！路面湿滑整体降速，请注意安全！`;
+        }
+
+        function triggerRoadworkDetour() {
+            if (state.hasCompleted) return;
+            if (state.routeId !== 'C') {
+                addLiveLog('🏗️ 前方临时修路封闭！北斗自动切换至【文化街绕行线】', 'nav');
+                switchRoute('C', false);
+            } else {
+                addLiveLog('🏗️ 前方临时修路封闭！北斗自动切换至【田园大道】', 'nav');
+                switchRoute('D', false);
+            }
+        }
+
+        function triggerRecalcFlash() {
+            state.recalcTriggered = true;
+            const card = document.getElementById('dynamicEtaCard');
+            card.classList.remove('animate-recalc');
+            void card.offsetWidth;
+            card.classList.add('animate-recalc');
+        }
+        function spawnFloatText(x, y, text, color = '#16a34a') {
+            state.floatTexts.push({ x, y, text, color, life: 1.6 });
+        }
+
+        /**
+         * ============================================================================
+         * 8. Canvas 触控/拖动交互（4种零门槛过马路全部接入，翻护栏自动引导至最近斑马线）
+         * ============================================================================
+         */
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function getCanvasPoint(e) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: (e.clientX - rect.left) * (W / rect.width), y: (e.clientY - rect.top) * (H / rect.height) };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.hasCompleted) return;
+            const pt = getCanvasPoint(e);
+
+            // 1) 点击中央【🔀 分岔路口·换路】标牌
+            if (pt.x >= 352 && pt.x <= 478 && pt.y >= 138 && pt.y <= 162) {
+                cycleNextRoute();
+                return;
+            }
+
+            // 2) 点击任意北侧或南侧店铺（方式三：自动过斑马线进店）
+            for (const s of ROUTES[state.routeId].shops) {
+                const sy = s.side === 'north' ? BANDS.northShop.yMid : BANDS.southShop.yMid;
+                if (Math.abs(pt.x - s.x) <= 70 && Math.abs(pt.y - sy) <= 30) {
+                    requestVisitShop(s);
+                    return;
+                }
+            }
+
+            // 3) 直接点击地图上任意一条斑马线或其「🚸 点此过马路」提示（方式二）
+            for (const l of state.lights) {
+                if (Math.abs(pt.x - l.x) <= 36 && pt.y >= BANDS.northWalk.y1 && pt.y <= BANDS.southWalk.y2) {
+                    const nextDir = (state.vehicle === 'car' && !state.carParkedMode)
+                        ? 'up'
+                        : (state.side === 'north' ? 'down' : 'up');
+                    startCrosswalkProcedure(nextDir, l, null);
+                    return;
+                }
+            }
+
+            if (!state.isManualMode) {
+                showToast('当前为【自动演示】模式，点击顶部切换为【手动控制】即可亲自拖动！', '🤖');
+                return;
+            }
+
+            if (state.actionMode !== 'normal') return;
+
+            // 4) 按住主角开始拖动（方式四）
+            if (Math.hypot(pt.x - state.playerX, pt.y - state.playerY) <= 46) {
+                state.isDragging = true;
+                canvas.setPointerCapture(e.pointerId);
+                return;
+            }
+
+            // 5) 直接点击当前安全车道内的上/下子道
+            const lanes = state.side === 'south' ? BANDS.southWalk.lanes : VEHICLES[state.vehicle].lanes;
+            const mid = (lanes[0] + lanes[1]) / 2;
+            if (pt.y >= lanes[0] - 24 && pt.y <= lanes[1] + 24) {
+                moveSubLane(pt.y < mid ? 0 : 1);
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!state.isDragging || state.actionMode !== 'normal') return;
+            const pt = getCanvasPoint(e);
+            const lanes = state.side === 'south' ? BANDS.southWalk.lanes : VEHICLES[state.vehicle].lanes;
+            const mid = (lanes[0] + lanes[1]) / 2;
+
+            // 检测是否向马路对面拖动！
+            const draggingTowardOpposite = (state.side === 'north' && pt.y > lanes[1] + 26) || (state.side === 'south' && pt.y < lanes[0] - 26);
+            if (draggingTowardOpposite) {
+                state.isDragging = false;
+                const nearest = findNearestCrosswalk(state.playerX);
+                const nearCW = Math.abs(state.playerX - nearest.x) < 42;
+                const nextDir = state.side === 'north' ? 'down' : 'up';
+
+                if (nearCW) {
+                    startCrosswalkProcedure(nextDir, nearest, null);
+                } else {
+                    // 非斑马线路段试图跨护栏：护栏红闪 + 友好提示 + 自动带你前往最近斑马线过马路，绝不卡死！
+                    state.guardrailFlashTimer = 1.4;
+                    sound.guardrailWarn();
+                    showToast('🚫 不能翻越护栏！已自动带你前往最近斑马线过马路~', '🚸');
+                    startCrosswalkProcedure(nextDir, nearest, null);
+                }
+                return;
+            }
+
+            const newLane = pt.y < mid ? 0 : 1;
+            if (newLane !== state.subLane) { state.subLane = newLane; sound.whoosh(); }
+            state.targetY = Math.max(lanes[0] - 6, Math.min(lanes[1] + 6, pt.y));
+        });
+
+        const endDrag = () => {
+            if (!state.isDragging) return;
+            state.isDragging = false;
+            const lanes = state.side === 'south' ? BANDS.southWalk.lanes : VEHICLES[state.vehicle].lanes;
+            state.targetY = lanes[state.subLane];
+        };
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        /**
+         * ============================================================================
+         * 9. 随机不重复新情境 & 「⏪ 回到上一轮情境」复盘模式
+         * ============================================================================
+         */
+        function startNewRandomScenario() {
+            sound.click();
+            document.getElementById('reviewBanner').classList.add('hidden');
+            state.isReviewMode = false;
+
+            if (state.roundCount >= 1) {
+                state.lastRoundSnapshot = { roundNumber: state.roundCount, routeId: state.routeId, vehicle: state.vehicle, openEv: state._openEv };
+                const pb = document.getElementById('prevRoundBtn');
+                pb.disabled = false;
+                pb.className = "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-black px-3 py-1.5 rounded-xl text-xs transition cursor-pointer";
+            }
+
+            state.roundCount += 1;
+            const rPool = ['A', 'B', 'C', 'D'], vPool = ['walk', 'bike', 'ebike', 'car'], ePool = [null, 'congestion', 'rain', 'red'];
+            let rId = 'A', vKey = 'walk', openEv = null, sig = '';
+            for (let i = 0; i < 18; i++) {
+                rId = rPool[Math.floor(Math.random() * rPool.length)];
+                vKey = vPool[Math.floor(Math.random() * vPool.length)];
+                openEv = ePool[Math.floor(Math.random() * ePool.length)];
+                sig = `${rId}_${vKey}_${openEv}`;
+                if (sig !== state.lastRandomSig) break;
+            }
+            state.lastRandomSig = sig;
+            state._openEv = openEv;
+            resetRound(state.roundCount, rId, vKey, openEv, false);
+        }
+
+        function resetRound(roundNum, routeId, vehKey, openEv, isReview) {
+            state.progress = 0;
+            state.playerX = START_X;
+            state.isPlaying = false;
+            state.hasCompleted = false;
+            state.actionMode = 'normal';
+            state.carParkedMode = false;
+            state.side = 'north';
+            state.facing = 'right';
+            state.pendingShop = null;
+            state.visitedShops = new Set();
+            state.highlightCrosswalkX = null;
+            state.guardrailFlashTimer = 0;
+            state.isWaitingMotorRed = false;
+
+            state.actualSimSec = 0;
+            state.redWaitTotalSec = 0;
+            state.crossTotalSec = 0;
+            state.shopTotalSec = 0;
+            state.otherPenaltySec = 0;
+            state.recalcTriggered = false;
+            state.hasCongestion = false;
+            state.hasRain = false;
+            state.friendJoined = false;
+            state.routeSwitchCount = 0;
+            state.dodgedCount = 0;
+            state.shopCount = 0;
+            state.obstacles = [];
+            state.floatTexts = [];
+            state.confetti = [];
+            state.navLogs = [];
+            state.personalLogs = [];
+
+            document.getElementById('liveLogBox').innerHTML = '<div class="text-slate-400">提示：点任意斑马线、对面店铺或底部绿色按钮，即可安全走斑马线过马路！</div>';
+            document.getElementById('roundBadge').textContent = isReview ? `复盘 第${roundNum}轮` : `第 ${roundNum} 轮`;
+            document.getElementById('dodgedCountText').textContent = '0';
+            document.getElementById('shopCountText').textContent = '0';
+            document.getElementById('redWaitText').textContent = '0秒';
+
+            switchRoute(routeId, true);
+            selectVehicle(vehKey, true);
+            initLightsForRoute(routeId);
+            initNPCs();
+            updatePlayBtnUI();
+
+            if (openEv === 'congestion') triggerCongestion(true);
+            else if (openEv === 'rain') triggerRain(true);
+            else if (openEv === 'red' && state.lights.length > 0) {
+                state.lights[0].motorState = 'red';
+                state.lights[0].timer = 5;
+            }
+            updateDashboardUI();
+        }
+
+        function enterPreviousRoundReview() {
+            sound.click();
+            if (!state.lastRoundSnapshot) return;
+            state.isReviewMode = true;
+            const s = state.lastRoundSnapshot;
+            document.getElementById('reviewBanner').classList.remove('hidden');
+            document.getElementById('reviewBannerText').textContent = `正在复盘第 ${s.roundNumber} 轮（${ROUTES[s.routeId].name} · ${VEHICLES[s.vehicle].name}）`;
+            resetRound(s.roundNumber, s.routeId, s.vehicle, s.openEv, true);
+            state.isPlaying = true;
+            updatePlayBtnUI();
+        }
+        function replayPreviousRound() { enterPreviousRoundReview(); }
+        function exitReviewAndStartNew() { startNewRandomScenario(); }
+
+        function updateDashboardUI() {
+            const v = VEHICLES[state.vehicle];
+            const totalDist = Math.round(v.baseDist * ROUTES[state.routeId].distFactor);
+            const remain = Math.max(0, Math.round(totalDist * (1 - state.progress)));
+            document.getElementById('initialEtaText').textContent = fmtSec(state.initialEtaSec);
+            document.getElementById('dynamicEtaText').textContent = fmtSec(state.dynamicEtaSec);
+            document.getElementById('actualTimeText').textContent = fmtSec(state.actualSimSec);
+            document.getElementById('remainDistText').textContent = `${remain}米`;
+            document.getElementById('redWaitText').textContent = `${Math.round(state.redWaitTotalSec)}秒`;
+        }
+
+        /**
+         * ============================================================================
+         * 10. 60fps 物理与绝不卡死的四步过马路状态机主循环
+         * ============================================================================
+         */
+        function update(dtRaw) {
+            const dt = Math.min(0.05, dtRaw) * state.speedMult;
+            state.dashOffset = (state.dashOffset + dt * 42) % 36;
+            if (state.guardrailFlashTimer > 0) state.guardrailFlashTimer = Math.max(0, state.guardrailFlashTimer - dtRaw);
+
+            // 1) 更新 3 处联动红绿灯（若主角正在斑马线上过街，锁定该斑马线行人绿灯不突然变红）
+            state.lights.forEach(l => {
+                const keepPedGreen = (state.actionMode === 'crossing_zebra' && state.targetCrosswalk === l);
+                if (keepPedGreen) {
+                    l.motorState = 'red';
+                    l.timer = Math.max(l.timer, 2.5);
+                    return;
+                }
+                l.timer -= dtRaw; // 用真实时间倒计时，保证清晰可读
+                if (l.timer <= 0) {
+                    if (l.motorState === 'green') { l.motorState = 'yellow'; l.timer = 1.2; }
+                    else if (l.motorState === 'yellow') { l.motorState = 'red'; l.timer = 5.5; }
+                    else { l.motorState = 'green'; l.timer = 6.0; }
+                }
+            });
+
+            // 2) 更新热闹街道 NPC（机动/非机动遇红灯或遇行人过斑马线均在停止线前礼让停车）
+            state.npcs.forEach(npc => {
+                let stop = false;
+                if (npc.type !== 'ped') {
+                    for (const l of state.lights) {
+                        const pedCrossingHere = (state.actionMode === 'crossing_zebra' || (state.actionMode === 'wait_ped_light' && l.motorState === 'red')) && state.targetCrosswalk === l;
+                        if ((l.motorState !== 'green' || pedCrossingHere) && npc.x < l.x - 24 && npc.x > l.x - 66) {
+                            stop = true;
+                            break;
+                        }
+                    }
+                }
+                if (!stop) {
+                    const slow = (state.hasCongestion && (npc.type === 'car' || npc.type === 'bus')) ? 0.35 : 1;
+                    npc.x += npc.dir * npc.speed * slow * dt;
+                    npc.phase += dt * 7;
+                    if (npc.x > END_X + 25) npc.x = START_X - 25;
+                    if (npc.x < START_X - 25) npc.x = END_X + 25;
+                }
+            });
+
+            // 3) 雨滴、飘字、彩带
+            if (state.hasRain) {
+                state.rainDrops.forEach(r => {
+                    r.y += r.spd * dt; r.x -= r.spd * 0.25 * dt;
+                    if (r.y > H) { r.y = -15; r.x = Math.random() * W; }
+                    if (r.x < 0) r.x = W;
+                });
+            }
+            state.floatTexts.forEach(ft => { ft.y -= 26 * dtRaw; ft.life -= dtRaw; });
+            state.floatTexts = state.floatTexts.filter(ft => ft.life > 0);
+            state.confetti.forEach(c => { c.y += c.vy * dtRaw; c.x += c.vx * dtRaw; c.rot += c.vr * dtRaw; });
+
+            if (!state.isPlaying || state.hasCompleted) {
+                state.playerY += (state.targetY - state.playerY) * Math.min(1, dtRaw * 12);
+                return;
+            }
+
+            // 4) 家长小汽车靠边停靠（准备去南侧店铺或下车过斑马线去北侧店铺）
+            if (state.actionMode === 'car_park_for_south' && state.pendingShop) {
+                const s = state.pendingShop;
+                const dx = s.x - state.playerX;
+                const step = 140 * dt;
+                state.playerY += (BANDS.parkingStrip.yMid - state.playerY) * Math.min(1, dtRaw * 10);
+                if (Math.abs(dx) <= step + 2) {
+                    state.playerX = s.x;
+                    enterShoppingState(s);
+                } else {
+                    state.playerX += Math.sign(dx) * step;
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            if (state.actionMode === 'car_park_for_north' && state.targetCrosswalk) {
+                const cw = state.targetCrosswalk;
+                const dx = cw.x - state.playerX;
+                const step = 145 * dt;
+                state.playerY += (BANDS.parkingStrip.yMid - state.playerY) * Math.min(1, dtRaw * 10);
+                if (Math.abs(dx) <= step + 2) {
+                    state.playerX = cw.x;
+                    state.playerY = BANDS.southWalk.yMid;
+                    state.targetY = BANDS.southWalk.yMid;
+                    state.side = 'south';
+                    state.carParkedMode = true;
+                    state.parkedCarX = cw.x;
+                    state.parkedCarY = BANDS.parkingStrip.yMid;
+                    state.actionMode = 'wait_ped_light';
+                    state.crossDirection = 'up';
+                    state.crossLookTimer = 0.8;
+                    clampRedLightWait(cw);
+                    addLiveLog('🅿️ 家长已靠边停稳并开启双闪，牵着孩子走到斑马线准备过街！', 'good');
+                } else {
+                    state.playerX += Math.sign(dx) * step;
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            // 5) 第一步：approach_crosswalk（高倍速跨步钳制，绝不过冲漏判）
+            if (state.actionMode === 'approach_crosswalk' && state.targetCrosswalk) {
+                const cw = state.targetCrosswalk;
+                const dx = cw.x - state.playerX;
+                const step = 135 * dt;
+                state.facing = dx >= 0 ? 'right' : 'left';
+                state.walkCycle += dt;
+                if (Math.abs(dx) <= step + 2) {
+                    state.playerX = cw.x;
+                    state.actionMode = 'wait_ped_light';
+                    state.crossLookTimer = 0.8;
+                    state.facing = state.crossDirection;
+                    clampRedLightWait(cw);
+                } else {
+                    state.playerX += Math.sign(dx) * step;
+                }
+                state.playerY += (state.targetY - state.playerY) * Math.min(1, dtRaw * 12);
+                updateTimeTotal();
+                return;
+            }
+
+            // 6) 第二步：wait_ped_light（红灯短等待最多2.5~3秒，绿灯「一停二看三通过」0.8秒）
+            if (state.actionMode === 'wait_ped_light' && state.targetCrosswalk) {
+                const l = state.targetCrosswalk;
+                const pedGreen = (l.motorState === 'red');
+                state.facing = state.crossDirection;
+                if (!pedGreen) {
+                    if (!state.pedWaitLogged) {
+                        state.pedWaitLogged = true;
+                        state.redWaitTotalSec += 30; // 合理计入30秒导航等待时间
+                        addLiveLog('🚦 斑马线行人红灯，停下等待绿灯（+30秒）', 'nav');
+                    }
+                    state.redTickAccum += dtRaw;
+                    if (state.redTickAccum > 0.9) { state.redTickAccum = 0; sound.redTick(); }
+                } else {
+                    if (state.crossLookTimer === 0.8) sound.lookBothWays();
+                    state.crossLookTimer -= dtRaw;
+                    if (state.crossLookTimer <= 0) {
+                        state.actionMode = 'crossing_zebra';
+                        sound.greenCross();
+                        addLiveLog('👀 绿灯亮起，一停二看三通过，安全走斑马线！', 'good');
+                    }
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            // 7) 第三步：crossing_zebra（一步步平稳走过斑马线，绝不瞬移）
+            if (state.actionMode === 'crossing_zebra') {
+                const destY = state.crossDirection === 'down'
+                    ? BANDS.southWalk.yMid
+                    : (state.carParkedMode ? BANDS.northWalk.lanes[1] : VEHICLES[state.vehicle].lanes[0]);
+                const dy = destY - state.playerY;
+                const step = 88 * dt;
+                state.facing = state.crossDirection;
+                state.walkCycle += dt;
+                state.crossTotalSec += dt * 7;
+
+                if (Math.abs(dy) <= step + 2) {
+                    state.playerY = destY;
+                    state.targetY = destY;
+                    state.side = state.crossDirection === 'down' ? 'south' : 'north';
+                    state.subLane = 0;
+                    state.highlightCrosswalkX = null;
+                    state.facing = 'right';
+                    updateCrosswalkBtnLabel();
+
+                    // 第四步：arrive_other_side
+                    if (state.carParkedMode && state.side === 'south' && !state.pendingShop) {
+                        // 家长牵娃买完北侧东西回到南侧，上车继续开！
+                        state.carParkedMode = false;
+                        state.side = 'north';
+                        state.playerX = state.parkedCarX;
+                        state.playerY = VEHICLES.car.lanes[1];
+                        state.targetY = VEHICLES.car.lanes[1];
+                        state.subLane = 1;
+                        state.actionMode = 'normal';
+                        updateCrosswalkBtnLabel();
+                        spawnFloatText(state.playerX, state.playerY - 34, '🚗 安全上车继续出发!', '#2563eb');
+                        document.getElementById('voiceBanner').textContent = '🚗 买完东西走斑马线安全回到车上，关双闪继续前往东方小学！';
+                    } else if (state.pendingShop) {
+                        state.actionMode = 'goto_shop';
+                    } else {
+                        state.actionMode = 'normal';
+                        spawnFloatText(state.playerX, state.playerY - 30, '✅ 安全走过斑马线!', '#16a34a');
+                        document.getElementById('voiceBanner').textContent = state.side === 'south'
+                            ? '✅ 已安全到达马路南侧！可继续走向东方小学，或随时走斑马线回北侧。'
+                            : '✅ 已安全回到马路北侧主车道，继续前往东方小学！';
+                    }
+                } else {
+                    state.playerY += Math.sign(dy) * step;
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            // 8) 前往店铺门口 & 进店购物
+            if (state.actionMode === 'goto_shop' && state.pendingShop) {
+                const s = state.pendingShop;
+                const dx = s.x - state.playerX;
+                const step = 135 * dt;
+                state.facing = dx >= 0 ? 'right' : 'left';
+                state.walkCycle += dt;
+                if (Math.abs(dx) <= step + 2) {
+                    state.playerX = s.x;
+                    enterShoppingState(s);
+                } else {
+                    state.playerX += Math.sign(dx) * step;
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            if (state.actionMode === 'shopping' && state.pendingShop) {
+                state.shoppingElapsed += dtRaw;
+                if (state.shoppingElapsed >= state.shoppingDuration) {
+                    const s = state.pendingShop;
+                    state.shopTotalSec += s.sec;
+                    state.personalLogs.push(`${s.emoji} 在【${s.name}】买东西（${fmtShort(s.sec)}）`);
+                    state.pendingShop = null;
+                    sound.cashRegister();
+                    spawnFloatText(state.playerX, state.playerY - 30, `🛍️ 买好啦! ${fmtShort(s.sec)}`, '#d97706');
+
+                    if (state.carParkedMode) {
+                        // 家长牵娃在北侧买完东西，自动走斑马线回南侧上车！
+                        startCrosswalkProcedure('down', findNearestCrosswalk(state.parkedCarX), null);
+                    } else if (state.vehicle === 'car') {
+                        state.targetY = VEHICLES.car.lanes[1];
+                        state.subLane = 1;
+                        state.actionMode = 'normal';
+                    } else {
+                        state.actionMode = 'normal';
+                    }
+                }
+                updateTimeTotal();
+                return;
+            }
+
+            // 9) 正常前进状态 ('normal') —— 无论在北侧还是南侧都能顺利抵达终点【东方小学】
+            state.facing = 'right';
+            state.playerY += (state.targetY - state.playerY) * Math.min(1, dtRaw * 14);
+
+            state.isWaitingMotorRed = false;
+            if (state.vehicle !== 'walk' && state.side === 'north') {
+                for (const l of state.lights) {
+                    if (l.motorState !== 'green' && state.playerX < l.x - 22 && state.playerX >= l.x - 48) {
+                        state.isWaitingMotorRed = true;
+                        state.redWaitTotalSec += dt * 10;
+                        break;
+                    }
+                }
+            }
+
+            if (!state.isWaitingMotorRed) {
+                let speedFactor = 1.0;
+                if (state.hasCongestion) speedFactor *= 0.56;
+                if (state.hasRain) speedFactor *= 0.80;
+
+                state.playerX = Math.min(END_X, state.playerX + (ROAD_LEN_PX / 15.0) * speedFactor * dt);
+                state.progress = Math.max(0, Math.min(1, (state.playerX - START_X) / ROAD_LEN_PX));
+                state.walkCycle += dt;
+
+                // 复杂版：48% 遇好朋友并肩同行
+                if (state.isComplexMode && !state.friendJoined && state.progress >= 0.48) {
+                    state.friendJoined = true;
+                    state.otherPenaltySec += 85;
+                    state.personalLogs.push('👫 途中偶遇好朋友结伴同行（+1分25秒）');
+                    addLiveLog('👫 途中偶遇好朋友并肩同行聊天（+1分25秒）', 'normal');
+                    spawnFloatText(state.playerX, state.playerY - 34, '👫 遇好朋友同行!', '#db2777');
+                    sound.dodge();
+                }
+
+                // 自动演示模式智能避障
+                if (!state.isManualMode) {
+                    const nearObs = state.obstacles.find(o => !o.resolved && o.side === state.side && o.x > state.playerX && o.x - state.playerX < 95);
+                    if (nearObs && nearObs.subLane === state.subLane) moveSubLane(nearObs.subLane === 0 ? 1 : 0);
+                }
+
+                // 障碍物判定
+                state.obstacles.forEach(o => {
+                    if (o.resolved || o.side !== state.side) return;
+                    if (state.playerX >= o.x - 14) {
+                        o.resolved = true;
+                        if (state.subLane !== o.subLane) {
+                            o.outcome = 'dodged';
+                            state.dodgedCount += 1;
+                            document.getElementById('dodgedCountText').textContent = state.dodgedCount;
+                            sound.dodge();
+                            spawnFloatText(o.x, state.playerY - 32, '✨ 完美避开!', '#16a34a');
+                            addLiveLog(`✨ 成功变道避开【${o.name}】！`, 'good');
+                        } else {
+                            o.outcome = 'hit';
+                            state.otherPenaltySec += o.penalty;
+                            sound.hit();
+                            spawnFloatText(o.x, state.playerY - 32, `减速 ${fmtShort(o.penalty)}`, '#dc2626');
+                            state.personalLogs.push(`⚠️ 遇【${o.name}】减速绕行（${fmtShort(o.penalty)}）`);
+                            addLiveLog(`⚠️ 未躲开【${o.name}】减速（${fmtShort(o.penalty)}）`, 'normal');
+                        }
+                    }
+                });
+            }
+
+            updateTimeTotal();
+            if (state.playerX >= END_X - 2) completeTrip();
+        }
+
+        // 确保课堂演示时行人红灯最多等待 2.5~3 秒即变绿，绝不无限卡等
+        function clampRedLightWait(light) {
+            if (light.motorState !== 'red') {
+                light.motorState = 'green';
+                light.timer = Math.min(light.timer, 2.6);
+            }
+        }
+
+        function enterShoppingState(s) {
+            state.facing = 'right';
+            state.actionMode = 'shopping';
+            state.shoppingElapsed = 0;
+            state.visitedShops.add(s.id);
+            state.shopCount += 1;
+            document.getElementById('shopCountText').textContent = state.shopCount;
+            sound.shopBell();
+            addLiveLog(`${s.emoji} 在【${s.name}】买东西（${fmtShort(s.sec)}）`, 'normal');
+            document.getElementById('voiceBanner').textContent = state.vehicle === 'car' && !state.carParkedMode
+                ? `🅿️ 已在路边临时停靠区打双闪停稳，正在【${s.name}】买东西！`
+                : `🛍️ 正在【${s.name}】买东西（耗时 ${fmtShort(s.sec)}，导航算不到这个哦！）`;
+        }
+
+        function updateTimeTotal() {
+            const congestActual = state.hasCongestion ? VEHICLES[state.vehicle].congestPenalty * state.progress : 0;
+            state.actualSimSec = Math.round(
+                state.progress * state.initialEtaSec + congestActual +
+                state.redWaitTotalSec + state.crossTotalSec + state.shopTotalSec + state.otherPenaltySec
+            );
+            updateDashboardUI();
+        }
+
+        /**
+         * ============================================================================
+         * 11. 60fps Canvas 渲染：人车分流 + 3处脉动斑马线 + 双信号灯 + 精准朝向矢量角色
+         * ============================================================================
+         */
+        function render() {
+            const route = ROUTES[state.routeId];
+            const veh = VEHICLES[state.vehicle];
+
+            ctx.fillStyle = route.bgTint;
+            ctx.fillRect(0, 0, W, H);
+
+            // 1. 北侧人行道
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(0, BANDS.northWalk.y1, W, BANDS.northWalk.y2 - BANDS.northWalk.y1);
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 8]);
+            ctx.beginPath(); ctx.moveTo(START_X, 112); ctx.lineTo(END_X, 112); ctx.stroke(); ctx.setLineDash([]);
+
+            // 2. 绿化带 + 护栏（3处斑马线断开）
+            ctx.fillStyle = '#84cc16';
+            ctx.fillRect(0, BANDS.greenFence.y1, W, BANDS.greenFence.y2 - BANDS.greenFence.y1);
+            drawFenceWithGaps(BANDS.greenFence.y1 + 8, route.crosswalks);
+
+            // 中央分岔换路标牌（避开斑马线）
+            drawRoundRect(352, 138, 126, 24, 12, '#4f46e5', '#ffffff', 2);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px "Noto Sans SC"'; ctx.textAlign = 'center';
+            ctx.fillText('🔀 分岔路口·换路', 415, 154);
+
+            // 3. 非机动车道
+            ctx.fillStyle = '#d1fae5';
+            ctx.fillRect(0, BANDS.bikeLane.y1, W, BANDS.bikeLane.y2 - BANDS.bikeLane.y1);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([14, 12]); ctx.lineDashOffset = -state.dashOffset;
+            ctx.beginPath(); ctx.moveTo(START_X, 193); ctx.lineTo(END_X, 193); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(6, 95, 70, 0.35)'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+            [190, 415, 650, 865].forEach(ax => ctx.fillText('→', ax, 184));
+
+            // 4. 机非隔离护栏（3处斑马线断开）
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(0, BANDS.midFence.y1, W, BANDS.midFence.y2 - BANDS.midFence.y1);
+            drawFenceWithGaps(BANDS.midFence.y1 + 6, route.crosswalks);
+
+            // 5. 机动车道
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, BANDS.motorLane.y1, W, BANDS.motorLane.y2 - BANDS.motorLane.y1);
+            if (state.hasCongestion) {
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+                ctx.fillRect(START_X, BANDS.motorLane.y1, ROAD_LEN_PX, BANDS.motorLane.y2 - BANDS.motorLane.y1);
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+                ctx.fillRect(START_X, BANDS.bikeLane.y1, ROAD_LEN_PX, BANDS.bikeLane.y2 - BANDS.bikeLane.y1);
+            }
+            ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.5; ctx.setLineDash([18, 14]); ctx.lineDashOffset = -state.dashOffset;
+            ctx.beginPath(); ctx.moveTo(START_X, 288); ctx.lineTo(END_X, 288); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+            [190, 415, 650, 865].forEach(ax => ctx.fillText('→', ax, 270));
+
+            // 6. 路边临时停靠区 + 南侧人行道
+            ctx.fillStyle = '#dbeafe';
+            ctx.fillRect(0, BANDS.parkingStrip.y1, W, BANDS.parkingStrip.y2 - BANDS.parkingStrip.y1);
+            ctx.fillStyle = '#1d4ed8'; ctx.font = 'bold 11px "Noto Sans SC"'; ctx.textAlign = 'left';
+            ctx.fillText('🅿️ 路边临时停靠区（小汽车靠边停靠打双闪）', 102, 360);
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(0, BANDS.southWalk.y1, W, BANDS.southWalk.y2 - BANDS.southWalk.y1);
+
+            ctx.font = 'bold 11px "Noto Sans SC"'; ctx.textAlign = 'left';
+            ctx.fillStyle = '#92400e'; ctx.fillText('🚶 北侧人行道', 102, 92);
+            ctx.fillStyle = '#065f46'; ctx.fillText('🚲 非机动车道', 102, 172);
+            ctx.fillStyle = '#e2e8f0'; ctx.fillText('🚗 机动车道', 102, 253);
+            ctx.fillStyle = '#92400e'; ctx.fillText('🚶 南侧人行道', 102, 389);
+
+            // 7. 绘制 3 条宽阔白色斑马线 + 脉动「🚸 点此过马路」提示 + 双信号灯
+            const pulse = 0.78 + 0.22 * Math.sin(performance.now() / 320);
+            state.lights.forEach(l => {
+                const isHL = state.highlightCrosswalkX === l.x;
+                ctx.fillStyle = isHL ? 'rgba(34, 197, 94, 0.30)' : 'rgba(255, 255, 255, 0.14)';
+                ctx.fillRect(l.x - 24, BANDS.northWalk.y2, 48, BANDS.southWalk.y1 - BANDS.northWalk.y2);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.94)';
+                for (let y = BANDS.greenFence.y1 + 3; y < BANDS.southWalk.y1 - 6; y += 14) {
+                    ctx.fillRect(l.x - 17, y, 34, 8);
+                }
+                // 白色停止线
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(l.x - 26, BANDS.bikeLane.y1, 3.5, BANDS.motorLane.y2 - BANDS.bikeLane.y1);
+
+                // 斑马线上方柔和脉动的「🚸 点此过马路」交互提示
+                ctx.save();
+                ctx.globalAlpha = pulse;
+                drawRoundRect(l.x - 42, 79, 84, 19, 9.5, '#059669', '#ffffff', 1.5);
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "Noto Sans SC"'; ctx.textAlign = 'center';
+                ctx.fillText('🚸 点此过马路', l.x, 92);
+                ctx.restore();
+
+                // 机动车信号灯
+                const mCol = l.motorState === 'red' ? '#ef4444' : (l.motorState === 'yellow' ? '#f59e0b' : '#22c55e');
+                drawRoundRect(l.x - 36, 227, 72, 20, 10, '#0f172a', mCol, 2);
+                ctx.beginPath(); ctx.arc(l.x - 24, 237, 5, 0, Math.PI * 2); ctx.fillStyle = mCol; ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "Noto Sans SC"'; ctx.textAlign = 'center';
+                ctx.fillText(`车 ${Math.ceil(l.timer)}s`, l.x + 6, 241);
+
+                // 行人信号灯（红人/绿人 + 倒计时）
+                const pedGreen = (l.motorState === 'red');
+                const pCol = pedGreen ? '#22c55e' : '#ef4444';
+                drawRoundRect(l.x - 40, 139, 80, 20, 10, '#0f172a', pCol, 2);
+                ctx.beginPath(); ctx.arc(l.x - 28, 149, 5, 0, Math.PI * 2); ctx.fillStyle = pCol; ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "Noto Sans SC"'; ctx.textAlign = 'center';
+                ctx.fillText(pedGreen ? `🚶绿 ${Math.ceil(l.timer)}s` : `🛑红 ${Math.ceil(l.timer)}s`, l.x + 6, 153);
+            });
+
+            // 前往斑马线的绿色虚线引导
+            if (state.actionMode === 'approach_crosswalk' && state.targetCrosswalk) {
+                ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.setLineDash([7, 6]);
+                ctx.beginPath(); ctx.moveTo(state.playerX, state.playerY); ctx.lineTo(state.targetCrosswalk.x, state.playerY); ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // 8. 北侧 & 南侧 6 家卡通店铺
+            route.shops.forEach(s => {
+                const sy = s.side === 'north' ? BANDS.northShop.yMid : BANDS.southShop.yMid;
+                const visited = state.visitedShops.has(s.id);
+                drawRoundRect(s.x - 66, sy - 28, 132, 56, 12, visited ? '#f0fdf4' : '#ffffff', visited ? '#22c55e' : '#cbd5e1', 1.8);
+                drawRoundRect(s.x - 66, sy - 28, 132, 11, [12, 12, 0, 0], s.color);
+                ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(s.emoji, s.x - 40, sy + 13);
+                ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px "Noto Sans SC"';
+                ctx.fillText(s.name, s.x + 14, sy + 4);
+                ctx.fillStyle = visited ? '#15803d' : '#b45309'; ctx.font = 'bold 10px "Noto Sans SC"';
+                ctx.fillText(visited ? '已买过 ✓' : fmtShort(s.sec), s.x + 14, sy + 19);
+            });
+
+            // 9. 起点🏡家 & 终点🏫东方小学
+            drawRoundRect(8, 78, 76, 344, 16, '#f97316', '#ea580c', 2);
+            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+            ctx.font = '28px sans-serif'; ctx.fillText('🏡', 46, 236);
+            ctx.font = 'bold 15px "Noto Sans SC"'; ctx.fillText('家', 46, 264);
+            ctx.font = 'bold 11px "Noto Sans SC"'; ctx.fillText('起点', 46, 284);
+
+            drawRoundRect(956, 78, 76, 344, 16, '#2563eb', '#1d4ed8', 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '28px sans-serif'; ctx.fillText('🏫', 994, 236);
+            ctx.font = 'bold 14px "Noto Sans SC"'; ctx.fillText('东方小学', 994, 264);
+            ctx.font = 'bold 11px "Noto Sans SC"'; ctx.fillText('终点', 994, 284);
+
+            // 10. 街道 NPC
+            state.npcs.forEach(npc => {
+                if (npc.type === 'ped') drawNPCPedVector(npc.x, npc.y, npc.dir, npc.color, npc.phase);
+                else if (npc.type === 'bike') drawBikeVector(npc.x, npc.y, npc.phase * 0.4, '#64748b', npc.color, 'right');
+                else if (npc.type === 'ebike') drawEBikeVector(npc.x, npc.y, npc.phase * 0.4, false, 'right');
+                else if (npc.type === 'bus') drawBusVector(npc.x, npc.y, npc.color);
+                else drawCarVector(npc.x, npc.y, npc.color, false, false, false);
+            });
+
+            // 若家长小汽车靠边停靠且下车过马路，绘制停在临时停靠区闪烁双闪的空车
+            if (state.carParkedMode) {
+                drawCarVector(state.parkedCarX, state.parkedCarY, '#38bdf8', true, true, true);
+            }
+
+            // 11. 即时投放的障碍物
+            state.obstacles.forEach(o => {
+                const lanes = o.side === 'south' ? BANDS.southWalk.lanes : veh.lanes;
+                const oy = lanes[o.subLane];
+                const bg = o.resolved ? (o.outcome === 'dodged' ? '#dcfce7' : '#fee2e2') : '#fff7ed';
+                const bd = o.resolved ? (o.outcome === 'dodged' ? '#22c55e' : '#ef4444') : '#f97316';
+                drawRoundRect(o.x - 32, oy - 14, 64, 28, 10, bg, bd, 2);
+                ctx.fillStyle = '#9a3412'; ctx.font = 'bold 10px "Noto Sans SC"'; ctx.textAlign = 'center';
+                ctx.fillText(o.name, o.x, oy + 4);
+                if (!o.resolved) {
+                    drawRoundRect(o.x - 36, oy - 32, 72, 16, 8, '#ef4444');
+                    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "Noto Sans SC"';
+                    ctx.fillText('⚡ 前方新状况!', o.x, oy - 21);
+                }
+            });
+
+            // 12. 主角与同行好朋友
+            if (state.friendJoined && state.vehicle === 'walk') {
+                drawStudentVector(state.playerX - 24, state.playerY + 4, state.facing, state.walkCycle + 0.5, true, state.actionMode === 'wait_ped_light');
+            }
+
+            if (state.carParkedMode) {
+                drawParentAndChildWalk(state.playerX, state.playerY, state.facing, state.walkCycle, state.actionMode === 'wait_ped_light');
+            } else if (state.actionMode === 'crossing_zebra' || state.actionMode === 'wait_ped_light') {
+                drawStudentVector(state.playerX, state.playerY, state.facing, state.walkCycle, false, state.actionMode === 'wait_ped_light');
+            } else if (state.vehicle === 'walk') {
+                drawStudentVector(state.playerX, state.playerY, state.facing, state.walkCycle, false, false);
+            } else if (state.vehicle === 'bike') {
+                drawBikeVector(state.playerX, state.playerY, state.walkCycle, '#3b82f6', '#10b981', state.facing);
+            } else if (state.vehicle === 'ebike') {
+                drawEBikeVector(state.playerX, state.playerY, state.walkCycle, true, state.facing);
+            } else {
+                const hazard = (state.actionMode === 'shopping' || state.actionMode === 'car_park_for_south' || state.actionMode === 'car_park_for_north');
+                drawCarVector(state.playerX, state.playerY, '#38bdf8', true, hazard, false);
+            }
+
+            // 购物进度条
+            if (state.actionMode === 'shopping' && state.pendingShop) {
+                const pct = Math.min(1, state.shoppingElapsed / state.shoppingDuration);
+                drawRoundRect(state.playerX - 28, state.playerY - 28, 56, 8, 4, '#e2e8f0', '#94a3b8', 1);
+                drawRoundRect(state.playerX - 28, state.playerY - 28, Math.max(6, 56 * pct), 8, 4, '#f59e0b');
+            }
+
+            // 主角头顶气泡提示
+            let bubble = null, bColor = '#0f172a';
+            if (state.actionMode === 'wait_ped_light' && state.targetCrosswalk) {
+                const pedGreen = (state.targetCrosswalk.motorState === 'red');
+                if (!pedGreen) {
+                    bubble = `🚦 行人红灯，停下等绿灯 (${Math.ceil(state.targetCrosswalk.timer)}s)`;
+                    bColor = '#dc2626';
+                } else {
+                    bubble = '👀 一停、二看、三通过！';
+                    bColor = '#16a34a';
+                }
+            } else if (state.actionMode === 'crossing_zebra') {
+                if (state.carParkedMode) bubble = '👨‍👧 家长牵手走斑马线过街';
+                else if (state.vehicle === 'bike' || state.vehicle === 'ebike') bubble = '🚲 下车推行过斑马线';
+                else bubble = '🚸 绿灯安全走斑马线';
+                bColor = '#16a34a';
+            } else if (state.actionMode === 'approach_crosswalk') {
+                bubble = '➡️ 前往最近斑马线过马路';
+                bColor = '#2563eb';
+            } else if (state.isWaitingMotorRed) {
+                bubble = '🚦 红灯停！在停止线前等待';
+                bColor = '#dc2626';
+            } else if (state.actionMode === 'shopping' && state.pendingShop) {
+                bubble = `🛍️ 正在【${state.pendingShop.name}】买东西`;
+                bColor = '#d97706';
+            }
+
+            if (bubble) {
+                ctx.font = 'bold 11px "Noto Sans SC"';
+                const bw = ctx.measureText(bubble).width + 20;
+                const bx = Math.max(10, Math.min(W - bw - 10, state.playerX - bw / 2));
+                drawRoundRect(bx, state.playerY - 52, bw, 22, 11, bColor);
+                ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+                ctx.fillText(bubble, bx + bw / 2, state.playerY - 37);
+            }
+
+            // 13. 雨滴、飘字、彩带
+            if (state.hasRain) {
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 2;
+                ctx.beginPath();
+                state.rainDrops.forEach(r => { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - 4, r.y + r.len); });
+                ctx.stroke();
+            }
+            state.floatTexts.forEach(ft => {
+                ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+                ctx.font = 'bold 13px "Noto Sans SC"'; ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.globalAlpha = 1;
+            });
+            state.confetti.forEach(c => {
+                ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+                ctx.fillStyle = c.color; ctx.fillRect(-5, -3, 10, 6); ctx.restore();
+            });
+        }
+
+        function drawFenceWithGaps(y, crosswalkXs) {
+            const flash = state.guardrailFlashTimer > 0 && Math.floor(performance.now() / 120) % 2 === 0;
+            ctx.strokeStyle = flash ? '#ef4444' : '#ffffff';
+            ctx.lineWidth = flash ? 4.5 : 3;
+            const gaps = [...crosswalkXs].sort((a, b) => a - b);
+            let curX = START_X;
+            gaps.forEach(gx => {
+                ctx.beginPath(); ctx.moveTo(curX, y); ctx.lineTo(gx - 22, y); ctx.stroke();
+                curX = gx + 22;
+            });
+            ctx.beginPath(); ctx.moveTo(curX, y); ctx.lineTo(END_X, y); ctx.stroke();
+        }
+
+        function loop(ts) {
+            if (!state.lastFrameTs) state.lastFrameTs = ts;
+            const dtRaw = (ts - state.lastFrameTs) / 1000;
+            state.lastFrameTs = ts;
+            update(dtRaw);
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        /**
+         * ============================================================================
+         * 12. 终点总结弹窗 & 实验记录单
+         * ============================================================================
+         */
+        function finishImmediately() {
+            sound.click();
+            if (state.hasCompleted) return;
+            state.actionMode = 'normal';
+            state.carParkedMode = false;
+            state.progress = 1;
+            state.playerX = END_X;
+            updateTimeTotal();
+            completeTrip();
+        }
+
+        function completeTrip() {
+            state.isPlaying = false;
+            state.hasCompleted = true;
+            updatePlayBtnUI();
+            updateDashboardUI();
+            sound.fanfare();
+
+            const cols = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+            for (let i = 0; i < 45; i++) {
+                state.confetti.push({
+                    x: 100 + Math.random() * 840, y: -20 - Math.random() * 60,
+                    vx: (Math.random() - 0.5) * 90, vy: 120 + Math.random() * 140,
+                    rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, color: cols[i % cols.length]
+                });
+            }
+
+            const v = VEHICLES[state.vehicle], r = ROUTES[state.routeId];
+            document.getElementById('summarySubtitle').textContent = `${r.name} · ${v.name}（${v.tag}）`;
+
+            const maxVal = Math.max(state.initialEtaSec, state.dynamicEtaSec, state.actualSimSec, 60);
+            document.getElementById('barValInitial').textContent = fmtSec(state.initialEtaSec);
+            document.getElementById('barValDynamic').textContent = fmtSec(state.dynamicEtaSec);
+            document.getElementById('barValActual').textContent = fmtSec(state.actualSimSec);
+            document.getElementById('barFillInitial').style.width = `${Math.round((state.initialEtaSec / maxVal) * 100)}%`;
+            document.getElementById('barFillDynamic').style.width = `${Math.round((state.dynamicEtaSec / maxVal) * 100)}%`;
+            document.getElementById('barFillActual').style.width = `${Math.round((state.actualSimSec / maxVal) * 100)}%`;
+
+            document.getElementById('sumRedSec').textContent = `${Math.round(state.redWaitTotalSec)}秒`;
+            document.getElementById('sumCrossSec').textContent = `${Math.round(state.crossTotalSec)}秒`;
+            document.getElementById('sumShopSec').textContent = `${Math.round(state.shopTotalSec)}秒`;
+            document.getElementById('sumOtherSec').textContent = `${Math.round(state.otherPenaltySec)}秒`;
+
+            const navItems = [...state.navLogs];
+            if (state.redWaitTotalSec > 0) navItems.push(`🚦 路口与斑马线等红绿灯（+${Math.round(state.redWaitTotalSec)}秒）`);
+            document.getElementById('summaryNavList').innerHTML = navItems.length
+                ? navItems.map(t => `<li>${t}</li>`).join('')
+                : '<li class="text-slate-500">本轮全路段一路绿灯，无拥堵变化。</li>';
+
+            const pItems = [...state.personalLogs];
+            if (state.crossTotalSec > 0) pItems.push(`🚸 规范走斑马线过马路（+${Math.round(state.crossTotalSec)}秒）`);
+            document.getElementById('summaryPersonalList').innerHTML = pItems.length
+                ? pItems.map(t => `<li>${t}</li>`).join('')
+                : '<li class="text-emerald-700 font-bold">安全直行且巧妙避开障碍，未中途进店停留！</li>';
+
+            let dialectic = '';
+            if (state.shopCount > 0 || state.crossTotalSec > 0) {
+                dialectic = `导航能算准主路距离、红绿灯和拥堵，但算不到我们临时走斑马线去对面买东西花了时间！而且安全第一，过马路必须停下来等绿灯、一停二看走斑马线，绝不能翻护栏抢时间。所以出门前要参考导航，再主动留出 3~5 分钟提前量！`;
+            } else if (state.routeSwitchCount > 0) {
+                dialectic = `遇到主路拥堵或修路时，我们主动切换了绕行路线，北斗导航立刻动态重算了时间。这说明导航是聪明的“时间参谋”，而遵守交规、灵活规划的我们才是时间的主人！`;
+            } else {
+                dialectic = `路况顺畅时导航估算很准；遇到红绿灯、阵雨或拥堵时会有合理浮动。辩证看待导航时间：既相信科学估算，又结合实际留出提前量，安全文明出行最重要！`;
+            }
+            document.getElementById('summaryDialecticText').textContent = dialectic;
+            document.getElementById('summaryModal').classList.remove('hidden');
+
+            if (!state.isReviewMode) {
+                const diff = state.actualSimSec - state.initialEtaSec;
+                const evSummary = `等灯${Math.round(state.redWaitTotalSec)}s / 过街${Math.round(state.crossTotalSec)}s / 购物${Math.round(state.shopTotalSec)}s / 避障${state.dodgedCount}次`;
+                state.historyRecords.push({
+                    round: state.roundCount, veh: v.name, route: r.name, events: evSummary,
+                    init: fmtSec(state.initialEtaSec), dyn: fmtSec(state.dynamicEtaSec),
+                    act: fmtSec(state.actualSimSec), diff: diff === 0 ? '一致' : (diff > 0 ? `+${fmtSec(diff)}` : `-${fmtSec(-diff)}`)
+                });
+                document.getElementById('recordCountBadge').textContent = state.historyRecords.length;
+            }
+        }
+
+        function closeSummaryModal() { sound.click(); document.getElementById('summaryModal').classList.add('hidden'); }
+        function openRecordsModal() {
+            sound.click();
+            const tbody = document.getElementById('recordsTableBody'), empty = document.getElementById('emptyRecordsTip');
+            if (!state.historyRecords.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); }
+            else {
+                empty.classList.add('hidden');
+                tbody.innerHTML = state.historyRecords.map(r => `
+                    <tr class="hover:bg-indigo-50/40">
+                        <td class="py-2 px-2.5 font-black text-indigo-700">第${r.round}轮</td>
+                        <td class="py-2 px-2.5 font-bold">${r.veh}</td>
+                        <td class="py-2 px-2.5 font-bold">${r.route}</td>
+                        <td class="py-2 px-2.5 text-xs text-slate-600">${r.events}</td>
+                        <td class="py-2 px-2.5 text-center font-bold">${r.init}</td>
+                        <td class="py-2 px-2.5 text-center font-black text-blue-700">${r.dyn}</td>
+                        <td class="py-2 px-2.5 text-center font-black text-emerald-700">${r.act}</td>
+                        <td class="py-2 px-2.5 font-bold text-amber-700">${r.diff}</td>
+                    </tr>
+                `).join('');
+            }
+            document.getElementById('recordsModal').classList.remove('hidden');
+        }
+        function closeRecordsModal() { sound.click(); document.getElementById('recordsModal').classList.add('hidden'); }
+        function clearAllRecords() {
+            sound.click(); state.historyRecords = [];
+            document.getElementById('recordCountBadge').textContent = '0';
+            openRecordsModal();
+        }
+
+        window.onload = function() {
+            initRain();
+            startNewRandomScenario();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
